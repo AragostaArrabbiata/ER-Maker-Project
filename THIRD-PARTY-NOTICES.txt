@@ -1,0 +1,12 @@
+ER-Maker - Contratto di licenza / License agreement
+
+Copyright (c) ER-Maker. Tutti i diritti riservati. All rights reserved.
+
+[Sostituisci questo testo con la tua licenza commerciale / Replace this text with your own commercial license.]
+
+Componenti di terze parti / Third-party components
+--------------------------------------------------
+- OpenJFX (JavaFX) 21 - GPL v2 + Classpath Exception - https://openjdk.org/projects/openjfx/
+- OpenJDK runtime - GPL v2 + Classpath Exception - https://openjdk.org
+- Inter font - SIL Open Font License 1.1 - Copyright (c) 2016 The Inter Project Authors - https://rsms.me/inter
+- Font Awesome Free 6 - Icons CC BY 4.0, Fonts SIL OFL 1.1 - https://fontawesome.com/license/free

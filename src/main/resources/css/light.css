@@ -1,0 +1,32 @@
+/* TEMA CHIARO - solo colori (valori Tailwind slate/blue/emerald della versione web) */
+.root, .themed {
+    -er-bg: #f1f5f9;
+    -er-surface: #ffffff;
+    -er-surface2: #f8fafc;
+    -er-border: #e2e8f0;
+    -er-border2: #cbd5e1;
+    -er-text: #1e293b;
+    -er-text2: #475569;
+    -er-muted: #64748b;
+    -er-hint: #94a3b8;
+    -er-hover: #f1f5f9;
+    -er-chip: #f1f5f9;
+    -er-chip-hover: #e2e8f0;
+    -er-input-bg: #ffffff;
+    -er-input-ro: #f1f5f9;
+    -er-badge-bg: #dbeafe;
+    -er-badge-fg: #2563eb;
+    -er-entity-bg: #eff6ff;
+    -er-entity-fg: #2563eb;
+    -er-rel-bg: #ecfdf5;
+    -er-rel-fg: #059669;
+    -er-red-bg: #fef2f2;
+    -er-red-bg-hover: #fee2e2;
+    -er-red-fg: #dc2626;
+    -er-row-bg: #f8fafc;
+    -er-row-border: #e2e8f0;
+    -er-pk: #0f172a;
+    -er-title: #1e293b;
+    -er-menu-border: #cbd5e1;
+    -er-menu-danger-hover: #fef2f2;
+}

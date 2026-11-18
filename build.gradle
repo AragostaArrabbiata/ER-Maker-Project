@@ -1,0 +1,66 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+    id 'org.beryx.jlink' version '3.0.1'
+}
+
+group = 'com.ermaker'
+version = '3.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17          // il codice e' compatibile con JDK 17+ (consigliato JDK 21)
+}
+
+// JavaFX: unica dipendenza esterna (nessuna libreria JSON/XML di terzi)
+javafx {
+    version = '21.0.5'
+    modules = ['javafx.controls']
+}
+
+application {
+    mainModule = 'com.ermaker'
+    mainClass  = 'com.ermaker.Launcher'
+    applicationName = 'ER-Maker'
+    applicationDefaultJvmArgs = ['-Dfile.encoding=UTF-8']
+}
+
+def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+
+// ---------------------------------------------------------------------------
+// Pacchetto distribuibile: runtime Java ridotto (jlink) + ER-Maker.exe (jpackage)
+//   gradle jpackageImage  -> build/jpackage/ER-Maker/ER-Maker.exe   (app portabile, senza installer)
+//   gradle jpackage       -> installer .exe creato da jpackage        (richiede WiX Toolset 3.x)
+// Installer con procedura guidata + disinstallatore (consigliato): packaging/ER-Maker.iss (Inno Setup)
+// ---------------------------------------------------------------------------
+jlink {
+    options = ['--strip-debug', '--no-header-files', '--no-man-pages']
+    launcher {
+        name = 'ER-Maker'
+        jvmArgs = ['-Dfile.encoding=UTF-8']
+    }
+    jpackage {
+        imageName     = 'ER-Maker'
+        installerName = 'ER-Maker-Setup'
+        appVersion    = project.version.toString()
+        vendor        = 'ER-Maker'
+        if (isWindows) {
+            installerType = 'exe'
+            imageOptions = ['--icon', file('packaging/er-maker.ico').absolutePath]
+            installerOptions = [
+                '--win-menu', '--win-menu-group', 'ER-Maker',
+                '--win-shortcut',
+                '--win-dir-chooser',
+                '--win-per-user-install',
+                '--win-upgrade-uuid', '4bc58609-bc40-418d-a2fb-890d3cbcce2f',
+                '--description', 'ER-Maker - Modellatore ER',
+                '--license-file', file('packaging/LICENSE.txt').absolutePath,
+                '--file-associations', file('packaging/erm-association.properties').absolutePath
+            ]
+        }
+    }
+}

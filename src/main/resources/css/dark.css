@@ -1,0 +1,32 @@
+/* TEMA SCURO - solo colori (stessi nomi di light.css, layout invariato) */
+.root, .themed {
+    -er-bg: #0f172a;
+    -er-surface: #1e293b;
+    -er-surface2: #1e293b;
+    -er-border: #334155;
+    -er-border2: #475569;
+    -er-text: #f1f5f9;
+    -er-text2: #cbd5e1;
+    -er-muted: #94a3b8;
+    -er-hint: #475569;
+    -er-hover: #334155;
+    -er-chip: #334155;
+    -er-chip-hover: #475569;
+    -er-input-bg: #0f172a;
+    -er-input-ro: #334155;
+    -er-badge-bg: #1e3262;
+    -er-badge-fg: #93c5fd;
+    -er-entity-bg: #334155;
+    -er-entity-fg: #60a5fa;
+    -er-rel-bg: #334155;
+    -er-rel-fg: #34d399;
+    -er-red-bg: #3b2532;
+    -er-red-bg-hover: #4e2330;
+    -er-red-fg: #f87171;
+    -er-row-bg: #2b374b;
+    -er-row-border: #475569;
+    -er-pk: #ffffff;
+    -er-title: #ffffff;
+    -er-menu-border: #334155;
+    -er-menu-danger-hover: #3b2532;
+}
