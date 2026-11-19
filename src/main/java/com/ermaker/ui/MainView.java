@@ -7,6 +7,8 @@ import com.ermaker.io.ProjectCodec;
 import com.ermaker.io.SvgExporter;
 import com.ermaker.io.XmlExporter;
 import com.ermaker.io.XmlImporter;
+import com.ermaker.model.ErEdge;
+import com.ermaker.model.LinkKind;
 import com.ermaker.model.Project;
 import com.ermaker.service.AppLog;
 import com.ermaker.service.AppPaths;
@@ -41,7 +43,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Finestra principale: stessa disposizione della pagina web (header, barra laterale, canvas, pannello). */
 public final class MainView {
@@ -67,7 +71,13 @@ public final class MainView {
     private final FloatingMenu objectMenu = new FloatingMenu(176);
     private final FloatingMenu canvasMenu = new FloatingMenu(176);
     private final FloatingMenu fileMenu = new FloatingMenu(256);
+    private final FloatingMenu umlMenu = new FloatingMenu(200);
     private final Popup cardPopup = new Popup();
+    private final Popup umlPopup = new Popup();
+    private final Map<LinkKind, Button> umlKindButtons = new EnumMap<>(LinkKind.class);
+    private Label bannerText;
+    private boolean umlConnect;
+    private boolean bannerUml;
     private String cardEdgeId;
     private Timeline autosave;
 
@@ -84,6 +94,9 @@ public final class MainView {
             public String relation(int n) { return I18n.get("naming.relation") + "_" + n; }
             public String attribute(int n) { return I18n.get("naming.attribute") + "_" + n; }
             public String copySuffix() { return I18n.get("naming.copy"); }
+            public String klass(int n) { return I18n.get("naming.class") + "_" + n; }
+            public String field(int n) { return I18n.get("naming.field") + "_" + n + " : int"; }
+            public String method(int n) { return I18n.get("naming.method") + "_" + n + "()"; }
         });
 
         canvas = new EditorCanvas(model, new CanvasHooks(), () -> I18n.get("canvas.noAttrs"));
@@ -102,7 +115,9 @@ public final class MainView {
         canvas.setDark(settings.isDark());
 
         buildContextMenus();
+        buildUmlMenu();
         buildCardinalityPopup();
+        buildUmlPopup();
 
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         model.addListener(this::onModelChanged);
@@ -229,18 +244,29 @@ public final class MainView {
 
         Button entity = toolButton(Icons.SQUARE, "side.entity", "side.entity.tip", true);
         entity.getStyleClass().add("tool-entity");
-        entity.setOnAction(e -> addCentered(false));
+        entity.setOnAction(e -> addCentered(NodeKind.ENTITY));
 
         Label linkIcon = UiKit.icon(Icons.LINK, 11, "c-emerald-dyn");
         linkIcon.setRotate(-45);
         Button rel = UiKit.button(linkIcon, "tool-btn", "tool-rel");
         rel.setRotate(45);
         UiKit.tip(rel, "side.rel.tip");
-        rel.setOnAction(e -> addCentered(true));
+        rel.setOnAction(e -> addCentered(NodeKind.RELATIONSHIP));
         VBox.setMargin(rel, new Insets(4, 0, 4, 0));
+
+        Button cls = coloredToolButton(Icons.CLASS, "side.class", "side.class.tip", "c-class-dyn");
+        cls.getStyleClass().add("tool-class");
+        cls.setOnAction(e -> addCentered(NodeKind.CLASS));
 
         connectBtn = toolButton(Icons.CONNECT, "side.connect", "side.connect.tip", false);
         connectBtn.setOnAction(e -> model.setConnectMode(!model.isConnectMode()));
+
+        Button umlBtn = toolButton(Icons.UML_LINK, "side.uml", "side.uml.tip", false);
+        umlBtn.setOnAction(e -> {
+            closePopups();
+            javafx.geometry.Point2D p = umlBtn.localToScreen(umlBtn.getWidth() + 4, 0);
+            umlMenu.show(stage, p.getX(), p.getY());
+        });
 
         Button zin = UiKit.button(UiKit.icon(Icons.PLUS, 12, "c-muted"), "zoom-btn");
         UiKit.tip(zin, "side.zoomin.tip");
@@ -262,7 +288,7 @@ public final class MainView {
                 UiKit.text(I18n.bindUpper("side.tools"), "text-9", "f700", "c-faint", "tracking"),
                 toolSelect, toolPan, hsep(),
                 UiKit.text(I18n.bindUpper("side.add"), "text-9", "f700", "c-faint", "tracking"),
-                entity, rel, hsep(), connectBtn, zoom);
+                entity, rel, cls, hsep(), connectBtn, umlBtn, zoom);
         return side;
     }
 
@@ -273,6 +299,16 @@ public final class MainView {
         r.setPrefSize(28, 1);
         r.setMaxSize(28, 1);
         return r;
+    }
+
+    private Button coloredToolButton(String glyph, String textKey, String tipKey, String colorClass) {
+        Label ic = UiKit.icon(glyph, 13, colorClass);
+        Label tx = UiKit.text(I18n.bind(textKey), "text-9", "f500", colorClass);
+        VBox v = new VBox(2, ic, tx);
+        v.setAlignment(Pos.CENTER);
+        Button b = UiKit.button(v, "tool-btn");
+        UiKit.tip(b, tipKey);
+        return b;
     }
 
     private Button toolButton(String glyph, String textKey, String tipKey, boolean coloured) {
@@ -300,6 +336,7 @@ public final class MainView {
 
         Label bl = UiKit.icon(Icons.LINK, 11, "c-white");
         Label bt = UiKit.text(I18n.bind("canvas.connect.banner"), "text-12", "f500", "c-white");
+        bannerText = bt;
         Button cancel = UiKit.button(UiKit.text(I18n.bind("canvas.connect.cancel"), "text-12", "f700", "c-white", "underline"), "plain-btn");
         cancel.setOnAction(e -> model.setConnectMode(false));
         banner = new HBox(8, bl, bt, cancel);
@@ -318,6 +355,12 @@ public final class MainView {
     // ====================================================================== stato UI
     private void onModelChanged() {
         hint.setVisible(model.getProject().getNodes().isEmpty());
+        if (!model.isConnectMode()) umlConnect = false;
+        if (umlConnect != bannerUml) {
+            bannerUml = umlConnect;
+            bannerText.textProperty().unbind();
+            bannerText.textProperty().bind(I18n.bind(umlConnect ? "uml.banner" : "canvas.connect.banner"));
+        }
         banner.setVisible(model.isConnectMode());
         if (model.isConnectMode()) { if (!connectBtn.getStyleClass().contains("tool-amber")) connectBtn.getStyleClass().add("tool-amber"); }
         else connectBtn.getStyleClass().remove("tool-amber");
@@ -325,8 +368,13 @@ public final class MainView {
     }
 
     private void updateTitle() {
-        String n = displayName();
-        stage.setTitle("ER-Maker v3.0 - " + n + (model.isDirty() ? " *" : ""));
+        Path f = model.getFile();
+        String base = "ER-Maker v3.0";
+        if (f == null) {
+            stage.setTitle(base + (model.isDirty() ? " *" : ""));
+        } else {
+            stage.setTitle(base + " - " + FileIO.baseName(f) + (model.isDirty() ? " *" : ""));
+        }
     }
 
     private String displayName() {
@@ -346,12 +394,25 @@ public final class MainView {
         layout.setRight(open ? panel : null);
     }
 
-    private void addCentered(boolean relationship) {
+    private enum NodeKind { ENTITY, RELATIONSHIP, CLASS }
+
+    private void addCentered(NodeKind kind) {
         double[] c = canvas.viewCenterWorld();
         double jitter = (model.getProject().getNodes().size() % 6) * 20;
         double x = c[0] - 80 + jitter, y = c[1] - 50 + jitter;
-        if (relationship) model.addRelationship(x, y); else model.addEntity(x, y);
+        switch (kind) {
+            case RELATIONSHIP: model.addRelationship(x, y); break;
+            case CLASS: model.addClass(x, y); break;
+            default: model.addEntity(x, y); break;
+        }
         setPanelOpen(true);
+    }
+
+    /** Scelta del tipo di collegamento UML dal menu: attiva la modalita' "Collega". */
+    private void startUmlConnect(LinkKind kind) {
+        model.setUmlKind(kind);
+        umlConnect = true;
+        model.setConnectMode(true);
     }
 
     private void applyTheme(boolean dark) {
@@ -374,9 +435,18 @@ public final class MainView {
                 () -> { model.addEntity(canvas.getCursorWorldX(), canvas.getCursorWorldY()); setPanelOpen(true); }, false, true);
         canvasMenu.addItem(Icons.DIAMOND, "c-emerald5", I18n.bind("menu.newRelation"),
                 () -> { model.addRelationship(canvas.getCursorWorldX(), canvas.getCursorWorldY()); setPanelOpen(true); }, false, true);
+        canvasMenu.addItem(Icons.CLASS, "c-amber5", I18n.bind("menu.newClass"),
+                () -> { model.addClass(canvas.getCursorWorldX(), canvas.getCursorWorldY()); setPanelOpen(true); }, false, true);
         canvasMenu.addSeparator();
         canvasMenu.addItem(Icons.PASTE, "c-indigo", I18n.bind("menu.paste"),
                 () -> model.paste(canvas.getCursorWorldX(), canvas.getCursorWorldY()), false, true);
+    }
+
+    private void buildUmlMenu() {
+        umlMenu.clear();
+        for (LinkKind k : LinkKind.umlKinds()) {
+            umlMenu.addItem(Icons.LINK, "c-amber5", I18n.bind("uml." + k.key()), () -> startUmlConnect(k), false, false);
+        }
     }
 
     private void showFileMenu(Node anchor) {
@@ -450,11 +520,75 @@ public final class MainView {
         cardPopup.setConsumeAutoHidingEvents(false);
     }
 
+    private void buildUmlPopup() {
+        Label t = UiKit.text(I18n.bindUpper("card.uml.title"), "text-11", "f700", "c-muted");
+        Button x = UiKit.iconButton(Icons.XMARK, 11, "c-faint", "plain-btn");
+        x.setOnAction(e -> umlPopup.hide());
+        HBox head = new HBox(t, UiKit.spacer(), x);
+        head.setAlignment(Pos.CENTER_LEFT);
+        head.getStyleClass().add("card-head");
+
+        VBox kinds = new VBox(2);
+        for (LinkKind k : LinkKind.umlKinds()) {
+            Label tx = UiKit.text(I18n.bind("uml." + k.key()), "text-12", "f500", "c-text2");
+            Button b = UiKit.button(tx, "uml-kind-btn");
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.setOnAction(e -> {
+                if (cardEdgeId != null) model.setEdgeKind(cardEdgeId, k);
+                umlPopup.hide();
+            });
+            umlKindButtons.put(k, b);
+            kinds.getChildren().add(b);
+        }
+
+        Button custom = UiKit.button(UiKit.row(6, UiKit.icon(Icons.UML_LINK, 10, "c-blue5"),
+                UiKit.text(I18n.bind("card.uml.custom"), "text-11", "f500", "c-text2")), "plain-btn", "card-del");
+        custom.setOnAction(e -> {
+            String id = cardEdgeId;
+            umlPopup.hide();
+            ErEdge ed = id == null ? null : model.getProject().findEdge(id);
+            if (ed == null) return;
+            modals.show(Dialogs.editLabel(ed.getCardinality(), v -> model.setCardinality(id, v), modals::hide), modals::hide);
+        });
+        Button reverse = UiKit.button(UiKit.row(6, UiKit.icon(Icons.SWAP, 10, "c-purple"),
+                UiKit.text(I18n.bind("card.uml.reverse"), "text-11", "f500", "c-text2")), "plain-btn", "card-del");
+        reverse.setOnAction(e -> {
+            if (cardEdgeId != null) model.reverseEdge(cardEdgeId);
+            umlPopup.hide();
+        });
+        Button del = UiKit.button(UiKit.row(6, UiKit.icon(Icons.TRASH, 10, "c-red"),
+                UiKit.text(I18n.bind("card.delete"), "text-11", "f500", "c-red")), "plain-btn", "card-del");
+        del.setOnAction(e -> {
+            if (cardEdgeId != null) model.deleteEdge(cardEdgeId);
+            umlPopup.hide();
+        });
+
+        VBox box = new VBox(10, head, kinds, custom, reverse, del);
+        box.getStyleClass().add("card-popover");
+        box.setPrefWidth(220);
+        box.setMinWidth(220);
+        box.setMaxWidth(220);
+        ThemeManager.register(box);
+        umlPopup.getContent().add(box);
+        umlPopup.setAutoHide(true);
+        umlPopup.setConsumeAutoHidingEvents(false);
+    }
+
+    /** Evidenzia nel popover il tipo di collegamento attuale. */
+    private void refreshUmlPopup(ErEdge e) {
+        for (Map.Entry<LinkKind, Button> en : umlKindButtons.entrySet()) {
+            en.getValue().getStyleClass().remove("uml-kind-on");
+            if (en.getKey() == e.getKind()) en.getValue().getStyleClass().add("uml-kind-on");
+        }
+    }
+
     private void closePopups() {
         objectMenu.hide();
         canvasMenu.hide();
         fileMenu.hide();
+        umlMenu.hide();
         cardPopup.hide();
+        umlPopup.hide();
     }
 
     private final class CanvasHooks implements EditorCanvas.Hooks {
@@ -463,7 +597,13 @@ public final class MainView {
         public void showCanvasMenu(double x, double y) { canvasMenu.show(stage, x, y); }
         public void showCardinality(String edgeId, double x, double y) {
             cardEdgeId = edgeId;
-            cardPopup.show(stage, x + 8, y + 8);
+            ErEdge ed = model.getProject().findEdge(edgeId);
+            if (ed != null && ed.isUml()) {
+                refreshUmlPopup(ed);
+                umlPopup.show(stage, x + 8, y + 8);
+            } else {
+                cardPopup.show(stage, x + 8, y + 8);
+            }
         }
         public void selectionFinished() {
             if (model.singleSelectedId() != null) setPanelOpen(true);

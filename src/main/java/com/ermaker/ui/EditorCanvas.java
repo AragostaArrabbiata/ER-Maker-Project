@@ -142,6 +142,7 @@ public final class EditorCanvas extends Pane {
         o.selected = new LinkedHashSet<>(model.getSelection());
         o.sourceId = model.isConnectMode() ? model.getConnectSourceId() : null;
         o.shadows = true;
+        o.umlChips = true;
         o.emptyLabel = emptyLabel.get();
         DiagramPainter.paint(gc, p, layouts, pal, FxTextMeasurer.INSTANCE, o);
         gc.restore();

@@ -3,6 +3,7 @@ package com.ermaker.io;
 import com.ermaker.model.ErAttribute;
 import com.ermaker.model.ErEdge;
 import com.ermaker.model.ErNode;
+import com.ermaker.model.LinkKind;
 import com.ermaker.model.NodeType;
 import com.ermaker.model.Project;
 import com.ermaker.util.Json;
@@ -31,6 +32,7 @@ public final class ProjectCodec {
         root.put("name", p.getName());
         root.put("entityCounter", p.getEntityCounter());
         root.put("relationCounter", p.getRelationCounter());
+        if (p.getClassCounter() > 1) root.put("classCounter", p.getClassCounter());
 
         List<Object> nodes = new ArrayList<>();
         for (ErNode n : p.getNodes()) {
@@ -51,6 +53,16 @@ public final class ProjectCodec {
                 attrs.add(am);
             }
             m.put("attributes", attrs);
+            if (n.getType() == NodeType.CLASS) {
+                List<Object> meths = new ArrayList<>();
+                for (ErAttribute a : n.getMethods()) {
+                    Map<String, Object> am = new LinkedHashMap<>();
+                    am.put("id", a.getId());
+                    am.put("name", a.getName());
+                    meths.add(am);
+                }
+                m.put("methods", meths);
+            }
             nodes.add(m);
         }
         root.put("nodes", nodes);
@@ -62,6 +74,7 @@ public final class ProjectCodec {
             m.put("sourceId", e.getSourceId());
             m.put("targetId", e.getTargetId());
             m.put("cardinality", e.getCardinality());
+            if (e.isUml()) m.put("kind", e.getKind().key());
             edges.add(m);
         }
         root.put("edges", edges);
@@ -93,6 +106,7 @@ public final class ProjectCodec {
         p.setName(Json.str(root, "name", ""));
         p.setEntityCounter((int) Json.num(root, "entityCounter", 1));
         p.setRelationCounter((int) Json.num(root, "relationCounter", 1));
+        p.setClassCounter((int) Json.num(root, "classCounter", 1));
 
         Set<String> ids = new HashSet<>();
         int auto = 0;
@@ -114,6 +128,13 @@ public final class ProjectCodec {
                 String aid = Json.str(am, "id", "attr_" + id + "_" + (ai++));
                 n.getAttributes().add(new ErAttribute(aid, Json.str(am, "name", ""), Json.bool(am, "isPK", false)));
             }
+            int mi = 0;
+            for (Object mo : Json.asList(m.get("methods"))) {
+                if (!(mo instanceof Map)) continue;
+                Map<String, Object> mm = Json.asMap(mo);
+                String mid = Json.str(mm, "id", "meth_" + id + "_" + (mi++));
+                n.getMethods().add(new ErAttribute(mid, Json.str(mm, "name", ""), false));
+            }
             p.getNodes().add(n);
         }
         Set<String> edgeIds = new HashSet<>();
@@ -128,7 +149,8 @@ public final class ProjectCodec {
             if (id.isEmpty() || !edgeIds.add(id)) {
                 do { id = "edge_import_" + (++ei); } while (!edgeIds.add(id));
             }
-            p.getEdges().add(new ErEdge(id, s, t, Json.str(m, "cardinality", "[1,1]")));
+            LinkKind kind = LinkKind.fromKey(Json.str(m, "kind", "er"));
+            p.getEdges().add(new ErEdge(id, s, t, Json.str(m, "cardinality", kind.isUml() ? "" : "[1,1]"), kind));
         }
         return p;
     }

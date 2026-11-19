@@ -21,6 +21,14 @@ public final class NodeLayout {
     public double emptyCx;
     public double emptyCy;
 
+    /** Classe UML: true se l'elemento e' una classe (titolo centrato, due scomparti). */
+    public boolean classBox;
+    /** Classe UML: ordinata della linea che separa variabili e metodi. */
+    public double dividerY2;
+    /** Classe UML: x del testo di variabili e metodi e centri verticali delle righe dei metodi. */
+    public double memberX;
+    public double[] methodCy = new double[0];
+
     public double[] rowIconCx = new double[0];
     public double[] rowTextX = new double[0];
     public double[] rowCy = new double[0];

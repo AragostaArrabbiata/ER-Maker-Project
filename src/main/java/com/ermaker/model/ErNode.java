@@ -3,7 +3,10 @@ package com.ermaker.model;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Entita' (rettangolo) o relazione (esagono). width/height = 0 significa "automatico". */
+/**
+ * Entita' (rettangolo), relazione (esagono) o classe UML (rettangolo giallo).
+ * Per la classe: {@code attributes} = variabili, {@code methods} = metodi. width/height = 0 significa "automatico".
+ */
 public final class ErNode {
     private String id;
     private final NodeType type;
@@ -13,6 +16,7 @@ public final class ErNode {
     private double width;
     private double height;
     private final List<ErAttribute> attributes = new ArrayList<>();
+    private final List<ErAttribute> methods = new ArrayList<>();
 
     public ErNode(String id, NodeType type, String name, double x, double y) {
         this.id = id;
@@ -36,12 +40,15 @@ public final class ErNode {
     public double getHeight() { return height; }
     public void setHeight(double height) { this.height = height; }
     public List<ErAttribute> getAttributes() { return attributes; }
+    /** Metodi della classe UML (vuoto per entita' e relazioni). */
+    public List<ErAttribute> getMethods() { return methods; }
 
     public ErNode copy() {
         ErNode n = new ErNode(id, type, name, x, y);
         n.width = width;
         n.height = height;
         for (ErAttribute a : attributes) n.attributes.add(a.copy());
+        for (ErAttribute a : methods) n.methods.add(a.copy());
         return n;
     }
 }

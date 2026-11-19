@@ -5,11 +5,13 @@ import com.ermaker.layout.LayoutEngine;
 import com.ermaker.layout.NodeLayout;
 import com.ermaker.layout.Palette;
 import com.ermaker.layout.TextMeasurer;
+import com.ermaker.layout.UmlShapes;
 import com.ermaker.model.ErAttribute;
 import com.ermaker.model.ErEdge;
 import com.ermaker.model.ErNode;
 import com.ermaker.model.NodeType;
 import com.ermaker.model.Project;
+import com.ermaker.model.UmlText;
 
 import java.util.Locale;
 import java.util.Map;
@@ -46,8 +48,9 @@ public final class SvgExporter {
             LayoutEngine.EdgeGeom g = LayoutEngine.edge(e, layouts);
             if (g == null) continue;
             s.append(String.format(Locale.ROOT,
-                    "<line x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\" stroke=\"%s\" stroke-width=\"2\"/>\n",
-                    f(g.x1), f(g.y1), f(g.x2), f(g.y2), pal.edge));
+                    "<line x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\" stroke=\"%s\" stroke-width=\"2\"%s/>\n",
+                    f(g.x1), f(g.y1), f(g.x2), f(g.y2), pal.edge, e.getKind().dashed() ? " stroke-dasharray=\"7 5\"" : ""));
+            if (e.isUml()) umlMarkers(s, e, g, pal);
         }
 
         for (ErNode n : p.getNodes()) node(s, layouts.get(n.getId()), pal, emptyLabel);
@@ -55,6 +58,7 @@ public final class SvgExporter {
         for (ErEdge e : p.getEdges()) {
             LayoutEngine.EdgeGeom g = LayoutEngine.edge(e, layouts);
             if (g == null) continue;
+            if (e.isUml() && (e.getCardinality() == null || e.getCardinality().isEmpty())) continue;
             String t = LayoutEngine.edgeText(e);
             double lw = LayoutEngine.labelWidth(m, t), lh = LayoutEngine.LABEL_HEIGHT;
             s.append(String.format(Locale.ROOT,
@@ -73,6 +77,11 @@ public final class SvgExporter {
         double x = n.getX(), y = n.getY();
         boolean ent = n.getType() == NodeType.ENTITY;
         s.append(String.format(Locale.ROOT, "<g transform=\"translate(%s %s)\">\n", f(x), f(y)));
+        if (l.classBox) {
+            classNode(s, l, pal);
+            s.append("</g>\n");
+            return;
+        }
         if (ent) {
             s.append(String.format(Locale.ROOT,
                     "<rect x=\"1\" y=\"1\" width=\"%s\" height=\"%s\" rx=\"2\" fill=\"%s\" stroke=\"%s\" stroke-width=\"2\"/>\n",
@@ -111,6 +120,47 @@ public final class SvgExporter {
                     ent ? FontRole.ENTITY_ATTR : FontRole.REL_ATTR, ent ? pal.entityText : pal.relText, "start");
         }
         s.append("</g>\n");
+    }
+
+    private static void classNode(StringBuilder s, NodeLayout l, Palette pal) {
+        ErNode n = l.node;
+        s.append(String.format(Locale.ROOT,
+                "<rect x=\"1\" y=\"1\" width=\"%s\" height=\"%s\" rx=\"2\" fill=\"%s\" stroke=\"%s\" stroke-width=\"2\"/>\n",
+                f(l.w - 2), f(l.h - 2), pal.classFill, pal.classStroke));
+        for (double dy : new double[]{l.dividerY, l.dividerY2}) {
+            s.append(String.format(Locale.ROOT,
+                    "<line x1=\"0\" y1=\"%s\" x2=\"%s\" y2=\"%s\" stroke=\"%s\" stroke-width=\"2\"/>\n",
+                    f(dy), f(l.w), f(dy), pal.classStroke));
+        }
+        text(s, l.w / 2, l.titleCy, n.getName(), FontRole.CLASS_TITLE, pal.classTitle, "middle");
+        for (int k = 0; k < n.getAttributes().size(); k++) {
+            text(s, l.memberX, l.rowCy[k], UmlText.display(n.getAttributes().get(k).getName(), false),
+                    FontRole.CLASS_MEMBER, pal.classText, "start");
+        }
+        for (int k = 0; k < n.getMethods().size(); k++) {
+            text(s, l.memberX, l.methodCy[k], UmlText.display(n.getMethods().get(k).getName(), true),
+                    FontRole.CLASS_MEMBER, pal.classText, "start");
+        }
+    }
+
+    /** Rombo / triangolo / freccia ai due estremi del collegamento UML. */
+    private static void umlMarkers(StringBuilder s, ErEdge e, LayoutEngine.EdgeGeom g, Palette pal) {
+        double len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+        if (len < 1) return;
+        double ux = (g.x2 - g.x1) / len, uy = (g.y2 - g.y1) / len;
+        marker(s, e, UmlShapes.marker(e.getKind(), false, g.x2, g.y2, -ux, -uy), pal);
+        marker(s, e, UmlShapes.marker(e.getKind(), true, g.x1, g.y1, ux, uy), pal);
+    }
+
+    private static void marker(StringBuilder s, ErEdge e, double[][] pts, Palette pal) {
+        if (pts == null) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < pts[0].length; i++) sb.append(i == 0 ? "" : " ").append(f(pts[0][i])).append(',').append(f(pts[1][i]));
+        boolean closed = UmlShapes.closed(e.getKind());
+        String fill = closed ? (UmlShapes.solid(e.getKind()) ? pal.edge : pal.labelBg) : "none";
+        s.append(String.format(Locale.ROOT,
+                "<%s points=\"%s\" fill=\"%s\" stroke=\"%s\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n",
+                closed ? "polygon" : "polyline", sb, fill, pal.edge));
     }
 
     private static void text(StringBuilder s, double x, double y, String t, FontRole r, String color, String anchor) {

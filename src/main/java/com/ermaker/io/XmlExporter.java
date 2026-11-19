@@ -47,6 +47,12 @@ public final class XmlExporter {
                     ae.setAttribute("primaryKey", String.valueOf(a.isPk()));
                     e.appendChild(ae);
                 }
+                for (ErAttribute a : n.getMethods()) {
+                    Element me = doc.createElement("method");
+                    me.setAttribute("id", a.getId());
+                    me.setAttribute("name", a.getName());
+                    e.appendChild(me);
+                }
                 nodes.appendChild(e);
             }
 
@@ -58,6 +64,7 @@ public final class XmlExporter {
                 c.setAttribute("source", ed.getSourceId());
                 c.setAttribute("target", ed.getTargetId());
                 c.setAttribute("cardinality", ed.getCardinality());
+                if (ed.isUml()) c.setAttribute("kind", ed.getKind().key());
                 conns.appendChild(c);
             }
 

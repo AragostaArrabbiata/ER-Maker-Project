@@ -5,6 +5,7 @@ import com.ermaker.model.ErEdge;
 import com.ermaker.model.ErNode;
 import com.ermaker.model.NodeType;
 import com.ermaker.model.Project;
+import com.ermaker.model.UmlText;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +28,11 @@ public final class LayoutEngine {
     }
 
     public static NodeLayout layout(ErNode n, TextMeasurer m, String emptyLabel) {
-        return n.getType() == NodeType.ENTITY ? entity(n, m, emptyLabel) : relationship(n, m);
+        switch (n.getType()) {
+            case ENTITY: return entity(n, m, emptyLabel);
+            case CLASS: return umlClass(n, m);
+            default: return relationship(n, m);
+        }
     }
 
     // ------------------------------------------------------------- entita'
@@ -61,6 +66,51 @@ public final class LayoutEngine {
             l.rowIconCx[i] = 19;
             l.rowTextX[i] = 32;
             l.rowCy[i] = 48 + i * 20 + 8;
+        }
+        return l;
+    }
+
+    // -------------------------------------------------------- classe UML
+    public static final double CLASS_TITLE_H = 32;
+    public static final double CLASS_ROW_H = 18;
+    public static final double CLASS_PAD = 6;
+    public static final double CLASS_EMPTY_H = 24;
+
+    private static NodeLayout umlClass(ErNode n, TextMeasurer m) {
+        NodeLayout l = new NodeLayout(n);
+        l.classBox = true;
+        List<ErAttribute> fields = n.getAttributes();
+        List<ErAttribute> methods = n.getMethods();
+
+        double tw = m.width(n.getName(), FontRole.CLASS_TITLE);
+        double contentW = 12 + tw + 12;
+        for (ErAttribute a : fields) {
+            contentW = Math.max(contentW, 12 + m.width(UmlText.display(a.getName(), false), FontRole.CLASS_MEMBER) + 12);
+        }
+        for (ErAttribute a : methods) {
+            contentW = Math.max(contentW, 12 + m.width(UmlText.display(a.getName(), true), FontRole.CLASS_MEMBER) + 12);
+        }
+        l.w = Math.max(Math.max(150, n.getWidth()), 4 + contentW);
+
+        double fieldsH = fields.isEmpty() ? CLASS_EMPTY_H : 2 * CLASS_PAD + fields.size() * CLASS_ROW_H;
+        double methodsH = methods.isEmpty() ? CLASS_EMPTY_H : 2 * CLASS_PAD + methods.size() * CLASS_ROW_H;
+        l.h = Math.max(n.getHeight(), CLASS_TITLE_H + fieldsH + methodsH);
+
+        l.titleX = (l.w - tw) / 2;
+        l.titleCy = CLASS_TITLE_H / 2;
+        l.dividerY = CLASS_TITLE_H;
+        l.dividerY2 = CLASS_TITLE_H + fieldsH;
+        l.memberX = 12;
+        l.rowIconCx = new double[fields.size()];
+        l.rowTextX = new double[fields.size()];
+        l.rowCy = new double[fields.size()];
+        for (int i = 0; i < fields.size(); i++) {
+            l.rowTextX[i] = l.memberX;
+            l.rowCy[i] = CLASS_TITLE_H + CLASS_PAD + i * CLASS_ROW_H + CLASS_ROW_H / 2;
+        }
+        l.methodCy = new double[methods.size()];
+        for (int i = 0; i < methods.size(); i++) {
+            l.methodCy[i] = l.dividerY2 + CLASS_PAD + i * CLASS_ROW_H + CLASS_ROW_H / 2;
         }
         return l;
     }
@@ -123,6 +173,17 @@ public final class LayoutEngine {
         double c1x = s.centerX(), c1y = s.centerY(), c2x = t.centerX(), c2y = t.centerY();
         double lx = (c1x + c2x) / 2, ly = (c1y + c2y) / 2;
 
+        if (e.getKind().isUml()) {
+            // collegamento UML: la linea va da bordo a bordo (frecce e rombi stanno sul bordo della classe)
+            double dx = c2x - c1x, dy = c2y - c1y;
+            double len = Math.hypot(dx, dy);
+            double ux = len == 0 ? 1 : dx / len, uy = len == 0 ? 0 : dy / len;
+            double d1 = clip(s.w / 2, s.h / 2, ux, uy), d2 = clip(t.w / 2, t.h / 2, ux, uy);
+            if (d1 + d2 >= len) { d1 = 0; d2 = 0; }   // classi sovrapposte: da centro a centro
+            double ax = c1x + ux * d1, ay = c1y + uy * d1, bx = c2x - ux * d2, by = c2y - uy * d2;
+            return new EdgeGeom(ax, ay, bx, by, (ax + bx) / 2, (ay + by) / 2);
+        }
+
         NodeLayout ent = s.node.getType() == NodeType.ENTITY ? s : (t.node.getType() == NodeType.ENTITY ? t : null);
         if (ent != null) {
             boolean isSrc = ent == s;
@@ -141,8 +202,16 @@ public final class LayoutEngine {
         return new EdgeGeom(c1x, c1y, c2x, c2y, lx, ly);
     }
 
+    /** Distanza dal centro al bordo di un rettangolo (semi-lati hw, hh) nella direzione (ux, uy). */
+    private static double clip(double hw, double hh, double ux, double uy) {
+        double bx = ux != 0 ? hw / Math.abs(ux) : Double.POSITIVE_INFINITY;
+        double by = uy != 0 ? hh / Math.abs(uy) : Double.POSITIVE_INFINITY;
+        return Math.min(bx, by);
+    }
+
     public static String edgeText(ErEdge e) {
         String c = e.getCardinality();
+        if (e.getKind().isUml()) return c == null || c.isEmpty() ? "..." : c;
         return c == null || c.isEmpty() ? "[ ? ]" : c;
     }
 

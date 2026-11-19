@@ -1,9 +1,10 @@
 package com.ermaker.model;
 
-/** Tipo di elemento del diagramma ER. */
+/** Tipo di elemento del diagramma: entita'/relazione (ER) oppure classe (UML). */
 public enum NodeType {
     ENTITY("entity"),
-    RELATIONSHIP("relationship");
+    RELATIONSHIP("relationship"),
+    CLASS("class");
 
     private final String key;
 
@@ -13,6 +14,8 @@ public enum NodeType {
     public String key() { return key; }
 
     public static NodeType fromKey(String k) {
-        return "relationship".equalsIgnoreCase(k) ? RELATIONSHIP : ENTITY;
+        if ("relationship".equalsIgnoreCase(k)) return RELATIONSHIP;
+        if ("class".equalsIgnoreCase(k)) return CLASS;
+        return ENTITY;
     }
 }

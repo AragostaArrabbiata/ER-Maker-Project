@@ -3,7 +3,8 @@
 Riscrittura in Java dell'editor di modelli Entità-Relazione `ER-Maker.html`:
 stesso layout (header 56 px, barra laterale 64 px, canvas con griglia, pannello proprietà 320 px),
 con in più file di progetto `.erm`, import/export, impostazioni, salvataggio automatico, tema chiaro/scuro,
-italiano/inglese in tempo reale e pacchetto Windows (`ER-Maker.exe` + installer + disinstallatore).
+italiano/inglese in tempo reale, **diagrammi UML (classi)**, installer per Windows/Linux/macOS,
+versione web (`web/`) e app Android (`android/`).
 
 ---------------------------------------------------------------------------
 
@@ -25,10 +26,13 @@ Prerequisito unico: **JDK 21** (non il solo JRE), es. Eclipse Temurin → https:
    → **app portabile già funzionante**, senza Java installato sul PC di destinazione;
 4. se trova **Inno Setup 6** (gratuito, https://jrsoftware.org/isdl.php) crea
    `dist\ER-Maker-Setup-3.0.0.exe`: procedura guidata IT/EN, scorciatoie, associazione file `.erm`,
-   **disinstallatore** (chiede se cancellare anche impostazioni e salvataggi automatici;
-   i progetti in *Documenti* non vengono mai toccati). In alternativa usa **WiX 3.x** via `jpackage`.
+   **disinstallatore**: chiede una sola conferma (predefinito *Sì*) e poi elimina **tutto**: la cartella del
+   programma, `%APPDATA%\ER-Maker` e `Documenti\ER-Maker` (impostazioni, salvataggi automatici, **progetti ed
+   esportazioni**: non sono recuperabili). Con `/SILENT` o `/VERYSILENT` cancella senza chiedere.
+   In alternativa usa **WiX 3.x** via `jpackage`.
 
-Su macOS/Linux: `gradle run` (Gradle ≥ 8.5) per sviluppare; il pacchetto `.exe` si costruisce solo su Windows.
+Su Linux/macOS: `./run-dev.sh`, `./run-tests.sh`, `./build-installer-linux.sh`, `./build-installer-mac.sh` (vedi sezione 8).
+Il pacchetto `.exe` si costruisce solo su Windows, quelli Linux/macOS solo sul rispettivo sistema.
 
 ---------------------------------------------------------------------------
 
@@ -73,16 +77,20 @@ Scelte principali:
 ```
 ER-Maker/
 ├─ build.gradle  settings.gradle  gradle.properties     build + jlink/jpackage
-├─ run-dev.bat  run-tests.bat  build-installer.bat      script Windows
-├─ tools/            check-jdk.bat  ensure-gradle.bat
-├─ packaging/        ER-Maker.iss (installer), er-maker.ico, LICENSE.txt, erm-association.properties
-├─ tests/            SelfTest.java  XmlTest.java        test della logica (senza JavaFX)
+├─ run-dev.bat  run-tests.bat  build-installer.bat      script Windows (.sh equivalenti per Linux/macOS)
+├─ build-installer-linux.sh  build-installer-mac.sh  build-apk.bat/.sh  make-downloads.bat/.sh
+├─ tools/            check-jdk  ensure-gradle  (.bat e .sh)
+├─ packaging/        ER-Maker.iss (installer Windows), er-maker.ico, LICENSE.txt, erm-association.properties
+│                    linux/ (install.sh uninstall.sh make-run.sh)   mac/ (uninstall-mac.command)
+├─ web/              index.html (versione web/PWA), manifest, service worker, downloads/
+├─ android/          progetto Android (WebView che mostra web/index.html)
+├─ tests/            SelfTest.java  XmlTest.java  UmlTest.java   test della logica (senza JavaFX)
 └─ src/main/
    ├─ java/module-info.java
    ├─ java/com/ermaker/
    │   ├─ Launcher.java  App.java
-   │   ├─ model/    NodeType ErAttribute ErEdge ErNode Project
-   │   ├─ layout/   LayoutEngine NodeLayout Palette FontRole TextMeasurer
+   │   ├─ model/    NodeType LinkKind UmlText ErAttribute ErEdge ErNode Project
+   │   ├─ layout/   LayoutEngine NodeLayout Palette FontRole TextMeasurer UmlShapes
    │   ├─ core/     EditorModel History Naming
    │   ├─ io/       ProjectCodec FileIO XmlExporter XmlImporter SvgExporter
    │   ├─ service/  AppPaths Settings I18n AppLog
@@ -148,19 +156,25 @@ quindi una larghezza di pochi pixel può variare; il blur dello sfondo dei modal
 
 ## 5. Stato della verifica (leggere)
 
-Verificato automaticamente (in un ambiente senza JavaFX né Windows):
+Verificato automaticamente (in un ambiente Linux senza schermo, senza Windows/macOS, senza Android SDK, senza internet):
 
-* logica dell'editor, undo/redo (50 passi), copia/incolla, collegamenti, formato `.erm`, import del JSON
-  della pagina web, `settings`, esportazioni **SVG e XML** (documenti ben formati, XXE bloccato) →
-  `run-tests.bat` (tutti i test passano);
-* coerenza del codice dell'interfaccia contro stub delle API JavaFX (nessun errore di compilazione dopo
-  la correzione di un bug trovato in questo modo), chiavi di traduzione IT/EN complete,
-  classi CSS e variabili di tema presenti in entrambi i temi.
+* **compilazione dell'intero progetto contro le API JavaFX reali** (jar JavaFX 21.0.5 incluse in `build/jlinkbase`):
+  nessun errore; chiavi di traduzione IT/EN presenti; classi CSS e variabili di tema presenti in entrambi i temi;
+* logica dell'editor, undo/redo, copia/incolla, collegamenti ER e UML, classi con variabili e metodi,
+  formato `.erm` (anche file vecchi senza UML e file della versione web), `settings`, esportazioni **SVG e XML**
+  → `run-tests.bat` / `run-tests.sh`: 31 controlli storici + 41 sulla parte UML, tutti superati;
+* disegno delle classi UML e di tutti i tipi di collegamento: controllato guardando l'SVG esportato
+  (la geometria è la stessa usata a schermo);
+* **versione web** provata in un browser (Chromium headless): apre il file `.erm` creato dall'app Java e viceversa,
+  crea entità/relazioni/classi e collegamenti, undo/redo, salva `.erm`, esporta SVG e PNG, schermo da telefono, service worker;
+* installer **Linux** `.run` (installazione, icona, associazione `.erm`, disinstallazione che toglie programma, impostazioni
+  e `Documenti/ER-Maker` lasciando gli altri file) provato in una cartella home di prova, con un finto programma.
 
-**NON** verificato: l'avvio reale della finestra JavaFX, l'aspetto pixel per pixel, la build Gradle/jlink/jpackage
-e l'installer su Windows (qui non erano disponibili). Quindi al primo avvio potrebbe comparire un errore
-residuo: in tal caso copia il testo completo dell'errore (la finestra del terminale di `run-dev.bat`
-e il file `%APPDATA%\ER-Maker\logs\error.log`) e lo correggo.
+**NON** verificato (qui non era possibile): l'avvio reale della finestra JavaFX e l'aspetto pixel per pixel delle novità UML
+a schermo; la build Gradle/jlink/jpackage; l'installer **Windows** (Inno Setup, incluso il nuovo codice di disinstallazione);
+la creazione di `.deb`/`.rpm`/`.dmg`; la compilazione dell'app **Android** e dell'`.apk`; il funzionamento su Mac e su telefoni reali.
+Al primo avvio potrebbe quindi comparire un errore residuo: copia il testo completo dell'errore (finestra del terminale di
+`run-dev.bat` e il file `%APPDATA%\ER-Maker\logs\error.log`) e lo correggo.
 
 ---------------------------------------------------------------------------
 
@@ -178,7 +192,52 @@ e il file `%APPDATA%\ER-Maker\logs\error.log`) e lo correggo.
 
 ---------------------------------------------------------------------------
 
-## 7. Prossimi passi consigliati
+## 7. Diagrammi UML (classi)
+
+* Barra laterale: **Classe** (rettangolo giallo, come nell'esempio) e **UML** (menu con il tipo di collegamento).
+* La classe ha tre parti: nome (grassetto), **variabili** (segno `-` automatico) e **metodi** (segno `+` automatico).
+  Si scrivono nel pannello a destra, es. `height : double` e `getType()`. Per un altro segno lo scrivi tu: `+ id : int`, `# x`, `~ y`.
+* Collegamenti UML (solo fra classi): associazione, ereditarietà (triangolo vuoto sull'arrivo), realizzazione
+  (tratteggiata + triangolo), aggregazione (rombo vuoto sulla partenza), composizione (rombo pieno), dipendenza
+  (tratteggiata + freccia). Si sceglie il tipo dal menu **UML** e si cliccano due classi (prima la partenza, poi l'arrivo).
+  Cliccando la piccola etichetta del collegamento si può cambiare tipo, scegliere la molteplicità (`1`, `0..1`, `*`, `1..*`, `0..*`),
+  scrivere un testo libero, **invertire la direzione** o eliminarlo. Entità/relazioni ER restano collegabili solo fra loro.
+* Il formato `.erm` ha due campi nuovi (`methods` nei nodi di tipo `class`, `kind` negli edge): i file vecchi si aprono come prima.
+  Anche XML (`<class>`, `<method>`, `kind=`) e SVG li supportano.
+
+---------------------------------------------------------------------------
+
+## 8. Linux, macOS, versione web e Android
+
+**Linux** — `./build-installer-linux.sh` (da Linux; serve JDK 21, internet la prima volta, `binutils`) crea
+`dist/ER-Maker-Setup-3.0.0-linux-x64.run` (+ `.deb` / `.rpm` se ci sono `dpkg-deb`+`fakeroot` / `rpmbuild`).
+Installa con `sh ER-Maker-Setup-…run` (solo per te, senza sudo; con `sudo … --system` per tutti): menu applicazioni,
+icona, comando `er-maker`, associazione `.erm`. **Disinstalla** con `sh ER-Maker-Setup-…run --uninstall --yes`
+(oppure `~/.local/share/ER-Maker/uninstall.sh`): elimina programma, `~/.config/er-maker` e `~/Documents/ER-Maker`.
+Per un `.deb` installato con apt: `sudo apt remove er-maker` e poi `packaging/linux/uninstall.sh --data-only --yes`.
+
+**macOS** — `./build-installer-mac.sh` (da un Mac; Intel e Apple Silicon vanno costruiti ciascuno sul proprio tipo di Mac)
+crea `dist/ER-Maker-3.0.0.dmg` (+ `.pkg` con `ERM_PKG=1`) e `Disinstalla ER-Maker.command`, che elimina app,
+`~/Library/Application Support/ER-Maker` e `~/Documents/ER-Maker`. L'app non è firmata/notarizzata: al primo avvio
+clic destro → Apri, oppure `xattr -dr com.apple.quarantine /Applications/ER-Maker.app`. Per firmarla serve un account Apple Developer.
+
+**Web** — `web/index.html` è l'editor completo in un solo file (funzioni principali: entità, relazioni, classi UML, collegamenti,
+rinomina, attributi/variabili/metodi, trascinamento, zoom con rotella o pizzico a due dita, undo/redo, salvataggio automatico nel
+browser, apri/salva `.erm` compatibile con l'app desktop, export SVG/PNG). Non ha: temi scuri del disegno, import/export XML e JPG,
+ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`.
+Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e funziona offline. Il pulsante **Scarica app** scarica
+`web/downloads/ER-Maker.zip` e `web/downloads/ER-Maker.apk`: i due file vanno creati con `make-downloads.bat/.sh`
+(zip degli installer in `dist/`) e `build-apk.bat/.sh`.
+
+**Android (.apk)** — `build-apk.bat` / `./build-apk.sh` creano `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
+`web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). Servono JDK 17+,
+Android SDK (piattaforma 34 + build-tools) e internet. L'apk è firmato con la chiave di debug: va bene per installarlo a mano
+(consenti "app sconosciute"); per il Play Store serve una build *release* firmata con la tua chiave. Senza Android SDK:
+pubblica `web/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.
+
+---------------------------------------------------------------------------
+
+## 9. Prossimi passi consigliati
 
 1. Eseguire `run-dev.bat` e confrontare a video con `ER-Maker.html`; annotare le differenze di spaziatura
    (si regolano in `base.css` e in `LayoutEngine`).

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ER-Maker</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2563eb"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f1f5f9;--fg:#0f172a;--mut:#64748b;--card:#fff;--line:#e2e8f0;--blue:#2563eb;--yel:#fef9c3}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#e2e8f0;--mut:#94a3b8;--card:#1e293b;--line:#334155;--blue:#3b82f6}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100dvh;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+header b{font-size:16px;color:var(--blue);margin-right:6px}
+button,select,input{font:inherit;color:inherit}
+button,select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 10px;cursor:pointer;min-height:36px}
+button:hover,select:hover{border-color:var(--blue)}button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.p{background:var(--blue);color:#fff;border-color:var(--blue)}button.cls{background:var(--yel);color:#713f12;border-color:#ca8a04}
+button.ent{background:#eff6ff;color:#1e3a8a;border-color:#2563eb}button.rel{background:#ecfdf5;color:#064e3b;border-color:#059669}
+#main{flex:1;display:flex;min-height:0;position:relative}
+#tb{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--card);border-right:1px solid var(--line);overflow-y:auto}
+#cv{flex:1;min-width:0;touch-action:none;background:#f1f5f9;cursor:grab}
+#pn{width:290px;padding:12px;background:var(--card);border-left:1px solid var(--line);overflow-y:auto}
+#pn.hide{display:none}#pn h3{margin:0 0 8px;font-size:12px;letter-spacing:.05em;color:var(--mut)}
+#pn input,#pn select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px}.r{display:flex;gap:4px;margin-bottom:5px}.r button{padding:4px 8px;min-height:30px}
+small{color:var(--mut)}#t{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:9;max-width:90vw}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);max-width:380px}dialog a{display:block;margin:8px 0;text-align:center;text-decoration:none}
+a.btn{border:1px solid var(--blue);border-radius:8px;padding:10px;background:var(--blue);color:#fff}
+@media(max-width:700px){#main{flex-direction:column-reverse}#tb{flex-direction:row;border-right:0;border-top:1px solid var(--line);overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+#pn{position:absolute;left:0;right:0;bottom:56px;width:auto;max-height:46%;border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 16px #0003}}
+</style></head><body>
+<header><b>ER-Maker</b><button id="op"></button><button id="sv"></button><button id="sg">SVG</button><button id="pg">PNG</button><button id="da" class="p"></button></header>
+<div id="main"><div id="tb"></div>
+<svg id="cv"><defs><pattern id="gp" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#9ca3af" opacity=".4"/></pattern></defs><rect width="100%" height="100%" fill="url(#gp)"/><g id="v"></g></svg>
+<aside id="pn" class="hide"></aside></div>
+<div id="t"></div><input type="file" id="fi" hidden>
+<dialog id="dd"><h3 id="dh"></h3><p id="dp"></p><a class="btn" href="downloads/ER-Maker.zip" download>.zip — Windows / Linux / macOS</a><a class="btn" href="downloads/ER-Maker.apk" download>.apk — Android</a><button id="dc" style="width:100%"></button></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),IT=(navigator.language||'').slice(0,2)=='it',tr=a=>a[IT?1:0];
+const CX=document.createElement('canvas').getContext('2d');
+const tw=(s,b)=>(CX.font=(b?700:500)+' 13px system-ui,sans-serif',CX.measureText(s).width);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const E=(t,o,i='')=>`<${t}${Object.entries(o).map(([k,v])=>` ${k}="${v}"`).join('')}>${i}</${t}>`;
+const uid=p=>p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const KD={association:[0,0,0],inheritance:[0,1,0],realization:[1,1,0],aggregation:[0,0,1],composition:[0,0,1],dependency:[1,1,0]};
+const KN={association:['Association','Associazione'],inheritance:['Inheritance','Ereditarietà'],realization:['Realization','Realizzazione'],aggregation:['Aggregation','Aggregazione'],composition:['Composition','Composizione'],dependency:['Dependency','Dipendenza']};
+const COL={entity:['#eff6ff','#2563eb','#1e3a8a'],relationship:['#ecfdf5','#059669','#064e3b'],class:['#fef9c3','#ca8a04','#713f12']};
+const NM={entity:['Entity','Entità'],relationship:['Relationship','Relazione'],class:['Class','Classe']};
+const CK={entity:'entityCounter',relationship:'relationCounter',class:'classCounter'};
+let S={format:'ER-Maker',version:1,name:'',entityCounter:1,relationCounter:1,classCounter:1,nodes:[],edges:[]};
+let V={x:60,y:40,k:1},sel=null,mode='sel',src=null,uk='association',H=[],hi=-1,LC={};
+const N=id=>S.nodes.find(n=>n.id==id),cv=$('#cv');
+const vis=(s,m)=>{s=(s||'').trim();return /^[+\-#~]/.test(s)?s[0]+' '+s.slice(1).trim():(m?'+ ':'- ')+s};
+function lay(n){const A=n.attributes||[],M=n.methods||[],mw=n.width||0,mh=n.height||0;
+ if(n.type=='class'){let w=Math.max(150,tw(n.name,1)+24);A.forEach(a=>w=Math.max(w,tw(vis(a.name))+26));M.forEach(a=>w=Math.max(w,tw(vis(a.name,1))+26));
+  const f=A.length?12+A.length*18:24,m=M.length?12+M.length*18:24;return{w:Math.max(w,mw),h:Math.max(mh,32+f+m),d:32+f}}
+ let w=Math.max(n.type=='entity'?150:180,tw(n.name,1)+(n.type=='entity'?30:70));A.forEach(a=>w=Math.max(w,tw(a.name)+44));
+ if(n.type=='entity')return{w:Math.max(w,mw),h:Math.max(mh,A.length?54+A.length*20:62)};
+ return{w:Math.max(w,mw),h:Math.max(mh,56+(A.length?A.length*20+14:0))}}
+function eg(e){const a=N(e.sourceId),b=N(e.targetId);if(!a||!b)return null;const la=LC[a.id],lb=LC[b.id],u=e.kind&&e.kind!='er';
+ const ay=a.y+(u||a.type!='relationship'?la.h/2:28),by=b.y+(u||b.type!='relationship'?lb.h/2:28),ax=a.x+la.w/2,bx=b.x+lb.w/2;
+ if(!u)return{x1:ax,y1:ay,x2:bx,y2:by,mx:(ax+bx)/2,my:(ay+by)/2};
+ const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy),ux=len?dx/len:1,uy=len?dy/len:0,cl=(w,h)=>Math.min(ux?w/2/Math.abs(ux):1e9,uy?h/2/Math.abs(uy):1e9);
+ let d1=cl(la.w,la.h),d2=cl(lb.w,lb.h);if(d1+d2>=len)d1=d2=0;
+ const x1=ax+ux*d1,y1=ay+uy*d1,x2=bx-ux*d2,y2=by-uy*d2;return{x1,y1,x2,y2,ux,uy,mx:(x1+x2)/2,my:(y1+y2)/2}}
+function mkp(k,x,y,ux,uy){const px=-uy,py=ux,P=(a,b)=>(x+ux*a+px*b).toFixed(1)+','+(y+uy*a+py*b).toFixed(1);let p,c=1,f='#fff';
+ if(k=='aggregation'||k=='composition'){p=[P(0,0),P(10,7),P(20,0),P(10,-7)];if(k=='composition')f='#475569'}
+ else if(k=='dependency'){p=[P(13,6),P(0,0),P(13,-6)];c=0}else p=[P(0,0),P(16,8),P(16,-8)];
+ return E(c?'polygon':'polyline',{points:p.join(' '),fill:c?f:'none',stroke:'#475569','stroke-width':2,'stroke-linejoin':'round'})}
+function node(n,ui){const l=LC[n.id],[fl,st,tx]=COL[n.type],A=n.attributes||[],M=n.methods||[],on=sel&&sel.id==n.id,so=src==n.id;let r='';
+ if(ui&&(on||so))r+=E('rect',{x:-5,y:-5,width:l.w+10,height:l.h+10,rx:9,fill:'none',stroke:so?'#facc15':'#3b82f6','stroke-width':so?4:3});
+ const T=(x,y,s,o={})=>E('text',{x,y,fill:tx,'text-anchor':o.m?'middle':'start','dominant-baseline':'central','font-weight':o.b?700:500,'font-size':o.z||13,'font-family':'system-ui,sans-serif',...(o.u?{'text-decoration':'underline'}:{})},esc(s));
+ const B=(o)=>E('rect',{fill:fl,stroke:st,'stroke-width':2,rx:4,...o});
+ if(n.type=='relationship'){const w=l.w;r+=E('polygon',{points:`0,28 28,0 ${w-28},0 ${w},28 ${w-28},56 28,56`,fill:fl,stroke:st,'stroke-width':2,'stroke-linejoin':'round'})+T(w/2,28,n.name,{m:1,b:1,z:14});
+  if(A.length){r+=B({x:1,y:62,width:w-2,height:A.length*20+10,rx:6})+A.map((a,i)=>T(12,77+i*20,a.name)).join('')}}
+ else if(n.type=='entity'){r+=B({x:1,y:1,width:l.w-2,height:l.h-2})+T(l.w/2,20,n.name,{m:1,b:1,z:14});
+  if(A.length)r+=E('line',{x1:1,y1:38,x2:l.w-1,y2:38,stroke:st,'stroke-width':2})+A.map((a,i)=>T(14,56+i*20,a.name,{b:a.isPK,u:a.isPK})).join('')}
+ else{r+=B({x:1,y:1,width:l.w-2,height:l.h-2,rx:2})+E('line',{x1:1,y1:32,x2:l.w-1,y2:32,stroke:st,'stroke-width':2})+E('line',{x1:1,y1:l.d,x2:l.w-1,y2:l.d,stroke:st,'stroke-width':2})+T(l.w/2,16,n.name,{m:1,b:1,z:14});
+  r+=A.map((a,i)=>T(12,47+i*18,vis(a.name))).join('')+M.map((a,i)=>T(12,l.d+15+i*18,vis(a.name,1))).join('')}
+ return E('g',{class:'n','data-id':n.id,transform:`translate(${n.x} ${n.y})`},r)}
+function scene(ui){let s='';
+ S.edges.forEach(e=>{const g=eg(e);if(!g)return;const k=e.kind&&e.kind!='er'?e.kind:0;
+  s+=E('line',{x1:g.x1,y1:g.y1,x2:g.x2,y2:g.y2,stroke:'#475569','stroke-width':2,...(k&&KD[k][0]?{'stroke-dasharray':'7 5'}:{})});
+  if(k&&Math.hypot(g.x2-g.x1,g.y2-g.y1)>1){if(KD[k][1])s+=mkp(k,g.x2,g.y2,-g.ux,-g.uy);if(KD[k][2])s+=mkp(k,g.x1,g.y1,g.ux,g.uy)}});
+ S.nodes.forEach(n=>s+=node(n,ui));
+ S.edges.forEach(e=>{const g=eg(e);if(!g)return;const t=e.cardinality||(ui&&e.kind&&e.kind!='er'?'...':'');if(!t)return;const w=tw(t)+14;
+  const on=sel&&sel.id==e.id;s+=E('g',{class:'c','data-e':e.id,style:'cursor:pointer'},E('rect',{x:g.mx-w/2,y:g.my-10,width:w,height:20,rx:5,fill:'#fff',stroke:on?'#f59e0b':'#3b82f6','stroke-width':on?2.5:1.5})+E('text',{x:g.mx,y:g.my,'text-anchor':'middle','dominant-baseline':'central','font-size':11,'font-weight':700,'font-family':'ui-monospace,monospace',fill:'#2563eb'},esc(t)))});
+ return s}
+function render(){S.nodes.forEach(n=>LC[n.id]=lay(n));$('#v').innerHTML=scene(1);const t=`translate(${V.x} ${V.y}) scale(${V.k})`;$('#v').setAttribute('transform',t);$('#gp').setAttribute('patternTransform',t)}
+function toast(m){const t=$('#t');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',2600)}
+function commit(rb=true){H=H.slice(0,hi+1);H.push(JSON.stringify(S));if(H.length>60)H.shift();hi=H.length-1;try{localStorage.setItem('erm-web',H[hi])}catch(e){}render();if(rb)panel()}
+function hist(d){const i=hi+d;if(i<0||i>=H.length)return;hi=i;S=JSON.parse(H[i]);if(sel&&!(sel.t=='n'?N(sel.id):S.edges.find(e=>e.id==sel.id)))sel=null;try{localStorage.setItem('erm-web',H[hi])}catch(e){}render();panel()}
+function pick(s){sel=s;render();panel()}
+function add(type){const r=cv.getBoundingClientRect(),k=CK[type],c=S[k]++;let x=Math.round((r.width/2-V.x)/V.k-80),y=Math.round((r.height/2-V.y)/V.k-40);
+ while(S.nodes.some(m=>Math.abs(m.x-x)<40&&Math.abs(m.y-y)<40)){x+=50;y+=50}
+ const n={id:uid('node'),type,name:tr(NM[type])+'_'+c,x,y,attributes:[]};if(type=='class')n.methods=[];
+ S.nodes.push(n);sel={t:'n',id:n.id};commit()}
+function del(){if(!sel)return;if(sel.t=='n'){S.nodes=S.nodes.filter(n=>n.id!=sel.id);S.edges=S.edges.filter(e=>e.sourceId!=sel.id&&e.targetId!=sel.id)}else S.edges=S.edges.filter(e=>e.id!=sel.id);sel=null;commit()}
+function link(id){if(!src){src=id;render();return}if(src==id){src=null;render();return}
+ const a=N(src),b=N(id),u=a.type=='class';
+ if(u!=(b.type=='class')){toast(tr(['Classes can only be linked to classes','Le classi si collegano solo alle classi']));src=null;render();return}
+ if(S.edges.some(e=>e.sourceId==src&&e.targetId==id||e.sourceId==id&&e.targetId==src)){toast(tr(['Already linked','Già collegati']));src=null;render();return}
+ S.edges.push(u?{id:uid('edge'),sourceId:src,targetId:id,cardinality:'',kind:uk}:{id:uid('edge'),sourceId:src,targetId:id,cardinality:'[1,1]'});src=null;commit()}
+function setMode(m){mode=m;src=null;$('#bl').classList.toggle('on',m=='link');render();if(m=='link')toast(tr(['Click the first element, then the second','Clicca il primo elemento, poi il secondo']))}
+const P=new Map();let drag=null,pin=null;
+const world=(x,y)=>{const r=cv.getBoundingClientRect();return[(x-r.left-V.x)/V.k,(y-r.top-V.y)/V.k]};
+function zoom(f,cx,cy){const r=cv.getBoundingClientRect(),k=Math.min(3,Math.max(.2,V.k*f)),q=k/V.k;cx=cx==null?r.width/2:cx-r.left;cy=cy==null?r.height/2:cy-r.top;V.x=cx-(cx-V.x)*q;V.y=cy-(cy-V.y)*q;V.k=k;render()}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);
+ if(P.size==2){drag=null;const[a,b]=[...P.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1]),k:V.k};return}
+ const nd=e.target.closest('.n'),ch=e.target.closest('.c');
+ if(ch){drag=null;pick({t:'e',id:ch.dataset.e});return}
+ if(nd){const id=nd.dataset.id;if(mode=='link'){link(id);return}pick({t:'n',id});const n=N(id),[wx,wy]=world(e.clientX,e.clientY);drag={n,dx:wx-n.x,dy:wy-n.y}}
+ else{if(mode=='link')src=null;if(sel)pick(null);drag={pan:1,sx:e.clientX,sy:e.clientY,vx:V.x,vy:V.y}}});
+cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pin&&P.size==2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoom(Math.min(3,Math.max(.2,pin.k*d/pin.d))/V.k,(a[0]+b[0])/2,(a[1]+b[1])/2);return}
+ if(!drag)return;if(drag.pan){V.x=drag.vx+e.clientX-drag.sx;V.y=drag.vy+e.clientY-drag.sy;render()}
+ else{const[wx,wy]=world(e.clientX,e.clientY);drag.n.x=Math.round(wx-drag.dx);drag.n.y=Math.round(wy-drag.dy);drag.moved=1;render()}});
+const up=e=>{P.delete(e.pointerId);if(P.size<2)pin=null;if(drag&&drag.moved)commit(false);if(!P.size)drag=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1,e.clientX,e.clientY)},{passive:false});
+cv.addEventListener('dblclick',e=>{if(e.target.closest('.n')){const i=$('#pn input');i&&i.focus()}});
+function fit(){if(!S.nodes.length){V={x:60,y:40,k:1};render();return}render();let a=1e9,b=1e9,c=-1e9,d=-1e9;
+ S.nodes.forEach(n=>{const l=LC[n.id];a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x+l.w);d=Math.max(d,n.y+l.h)});
+ const r=cv.getBoundingClientRect(),k=Math.min(1.5,(r.width-80)/(c-a),(r.height-80)/(d-b));V.k=Math.max(.2,k);V.x=(r.width-(c-a)*V.k)/2-a*V.k;V.y=(r.height-(d-b)*V.k)/2-b*V.k;render()}
+function panel(){const p=$('#pn');if(!sel){p.className='hide';return}p.className='';
+ if(sel.t=='e'){const e=S.edges.find(x=>x.id==sel.id);if(!e){p.className='hide';return}const u=e.kind&&e.kind!='er';
+  p.innerHTML=`<h3>${u?'UML':'ER'}</h3>`+(u?`<select data-f="kind">${Object.keys(KD).map(k=>`<option value="${k}"${k==e.kind?' selected':''}>${tr(KN[k])}</option>`).join('')}</select>
+   <div class="sec"><b>${tr(['Label','Etichetta'])}</b><small>1, 0..1, 0..*, 1..*</small></div><input data-f="cardinality" value="${esc(e.cardinality||'')}">
+   <div class="sec"><button data-a="rev">${tr(['Reverse direction','Inverti direzione'])}</button></div>`
+   :`<select data-f="cardinality">${['[0,1]','[1,1]','[0,N]','[1,N]'].map(c=>`<option${c==e.cardinality?' selected':''}>${c}</option>`).join('')}</select>`)+`<div class="sec"><button data-a="del">${tr(['Delete link','Elimina collegamento'])}</button></div>`;return}
+ const n=N(sel.id);if(!n){p.className='hide';return}const c=n.type=='class',l=(k,t)=>(n[k]||[]).map((a,i)=>`<div class="r"><input data-l="${k}" data-i="${i}" value="${esc(a.name)}">${n.type=='entity'&&k=='attributes'?`<button data-a="pk" data-i="${i}" class="${a.isPK?'on':''}">PK</button>`:''}<button data-a="rm" data-l="${k}" data-i="${i}">✕</button></div>`).join('');
+ const sc=(k,t)=>`<div class="sec"><b>${t}</b><button data-a="add" data-l="${k}">+</button></div>${l(k)}`;
+ p.innerHTML=`<h3>${tr(NM[n.type]).toUpperCase()}</h3><input data-f="name" value="${esc(n.name)}">`+sc('attributes',c?tr(['Variables (-)','Variabili (-)']):tr(['Attributes','Attributi']))+(c?sc('methods',tr(['Methods (+)','Metodi (+)']))+`<small>${tr(['The - and + signs are added automatically. # protected, ~ package.','I segni - e + sono aggiunti da soli. # protetto, ~ package.'])}</small>`:'')+`<div class="sec"><button data-a="del">${tr(['Delete','Elimina'])}</button></div>`}
+const pn=$('#pn');
+pn.addEventListener('input',e=>{const t=e.target,x=sel&&(sel.t=='n'?N(sel.id):S.edges.find(z=>z.id==sel.id));if(!x)return;
+ if(t.dataset.f)x[t.dataset.f]=t.value;else if(t.dataset.l)x[t.dataset.l][+t.dataset.i].name=t.value;render()});
+pn.addEventListener('change',e=>{const t=e.target,x=sel&&(sel.t=='n'?N(sel.id):S.edges.find(z=>z.id==sel.id));if(!x)return;if(t.dataset.f=='kind')x.kind=t.value;if(t.dataset.f=='cardinality')x.cardinality=t.value;commit(t.dataset.f!='name'&&!t.dataset.l)});
+pn.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,x=sel&&(sel.t=='n'?N(sel.id):S.edges.find(z=>z.id==sel.id));if(!x)return;
+ if(a=='del')del();else if(a=='rev'){[x.sourceId,x.targetId]=[x.targetId,x.sourceId];commit()}
+ else if(a=='add'){const k=b.dataset.l,c=x.type=='class';x[k]=x[k]||[];const i=x[k].length+1;x[k].push({id:uid('a'),name:c?(k=='methods'?tr(['method','metodo'])+'_'+i+'()':tr(['variable','variabile'])+'_'+i+' : int'):tr(['attribute','attributo'])+'_'+i,isPK:x.type=='entity'&&!x.attributes.length});commit()}
+ else if(a=='rm'){x[b.dataset.l].splice(+b.dataset.i,1);commit()}else if(a=='pk'){const q=x.attributes[+b.dataset.i];q.isPK=!q.isPK;commit()}});
+function dl(name,blob){if(window.AndroidBridge){const r=new FileReader();r.onload=()=>AndroidBridge.saveFile(name,blob.type||'application/octet-stream',r.result.split(',')[1]);r.readAsDataURL(blob);return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3e3)}
+const fname=()=>(S.name||'diagramma').replace(/[^\w\- ]+/g,'_');
+function svg(){render();let a=1e9,b=1e9,c=-1e9,d=-1e9;S.nodes.forEach(n=>{const l=LC[n.id];a=Math.min(a,n.x);b=Math.min(b,n.y);c=Math.max(c,n.x+l.w);d=Math.max(d,n.y+l.h)});if(!S.nodes.length){a=b=0;c=d=100}
+ a-=40;b-=40;c+=40;d+=40;const w=c-a,h=d-b;return{w,h,s:`<?xml version="1.0" encoding="UTF-8"?>\n`+E('svg',{xmlns:'http://www.w3.org/2000/svg',width:w,height:h,viewBox:`${a} ${b} ${w} ${h}`},E('rect',{x:a,y:b,width:w,height:h,fill:'#f1f5f9'})+scene(0))}}
+function sav(){const o=JSON.parse(JSON.stringify(S));dl(fname()+'.erm',new Blob([JSON.stringify(o,null,2)],{type:'application/json'}))}
+function load(txt){try{const o=JSON.parse(txt);if(!o||!Array.isArray(o.nodes))throw 0;const ids=new Set();
+ S={format:'ER-Maker',version:1,name:o.name||'',entityCounter:o.entityCounter||1,relationCounter:o.relationCounter||1,classCounter:o.classCounter||1,nodes:[],edges:[]};
+ o.nodes.forEach((m,i)=>{if(!m||ids.has(m.id))return;const t=COL[m.type]?m.type:'entity';ids.add(m.id=m.id||'n'+i);
+  const n={id:m.id,type:t,name:String(m.name||''),x:+m.x||0,y:+m.y||0,attributes:(m.attributes||[]).map((a,j)=>({id:a.id||'a'+i+'_'+j,name:String(a.name||''),isPK:!!(a.isPK||a.isPk)}))};
+  if(m.width>0)n.width=+m.width;if(m.height>0)n.height=+m.height;if(t=='class')n.methods=(m.methods||[]).map((a,j)=>({id:a.id||'m'+i+'_'+j,name:String(a.name||'')}));S.nodes.push(n)});
+ (o.edges||[]).forEach((e,i)=>{if(e&&ids.has(e.sourceId)&&ids.has(e.targetId)&&e.sourceId!=e.targetId){const k=KD[e.kind]?e.kind:undefined;S.edges.push({id:e.id||'e'+i,sourceId:e.sourceId,targetId:e.targetId,cardinality:e.cardinality!=null?String(e.cardinality):(k?'':'[1,1]'),...(k?{kind:k}:{})})}});
+ sel=null;H=[];hi=-1;commit();fit()}catch(x){toast(tr(['Invalid file','File non valido']))}}
+$('#fi').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load);e.target.value=''};
+$('#op').onclick=()=>$('#fi').click();$('#sv').onclick=sav;
+$('#sg').onclick=()=>dl(fname()+'.svg',new Blob([svg().s],{type:'image/svg+xml'}));
+$('#pg').onclick=()=>{const o=svg(),im=new Image(),sc=2;im.onload=()=>{const c=document.createElement('canvas');c.width=o.w*sc;c.height=o.h*sc;const x=c.getContext('2d');x.scale(sc,sc);x.drawImage(im,0,0,o.w,o.h);c.toBlob(b=>dl(fname()+'.png',b))};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(o.s)};
+const tb=$('#tb'),btn=(id,cl,t,f)=>{const b=document.createElement('button');b.id=id;b.className=cl;b.textContent=t;b.onclick=f;tb.appendChild(b);return b};
+btn('be','ent','+ '+tr(NM.entity),()=>add('entity'));btn('br','rel','+ '+tr(NM.relationship),()=>add('relationship'));btn('bc','cls','+ '+tr(NM.class),()=>add('class'));
+btn('bl','',tr(['Link','Collega']),()=>setMode(mode=='link'?'sel':'link'));
+const us=document.createElement('select');us.title='UML';us.innerHTML=Object.keys(KD).map(k=>`<option value="${k}">UML: ${tr(KN[k])}</option>`).join('');us.onchange=()=>{uk=us.value;setMode('link')};tb.appendChild(us);
+btn('bu','','↶',()=>hist(-1));btn('br2','','↷',()=>hist(1));btn('bd','',tr(['Delete','Elimina']),del);btn('bf','',tr(['Fit','Adatta']),fit);btn('bz','','+',()=>zoom(1.2));btn('bm','','−',()=>zoom(1/1.2));
+$('#op').textContent=tr(['Open','Apri']);$('#sv').textContent=tr(['Save','Salva']);$('#da').textContent='⬇ '+tr(['Download app','Scarica app']);
+$('#dh').textContent=tr(['Download ER-Maker','Scarica ER-Maker']);$('#dp').textContent=tr(['Desktop app (zip) or Android app (apk).','App per computer (zip) o per Android (apk).']);$('#dc').textContent=tr(['Close','Chiudi']);
+$('#da').onclick=()=>$('#dd').showModal();$('#dc').onclick=()=>$('#dd').close();if(window.AndroidBridge)$('#da').style.display='none';
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key=='Escape')setMode('sel');else if(e.key=='Delete'||e.key=='Backspace')del();
+ else if((e.ctrlKey||e.metaKey)&&e.key=='z'){e.preventDefault();hist(e.shiftKey?1:-1)}else if((e.ctrlKey||e.metaKey)&&e.key=='y'){e.preventDefault();hist(1)}else if((e.ctrlKey||e.metaKey)&&e.key=='s'){e.preventDefault();sav()}});
+addEventListener('resize',render);
+let st=null;try{st=localStorage.getItem('erm-web')}catch(e){}
+if(st)load(st);else{H=[JSON.stringify(S)];hi=0;render()}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

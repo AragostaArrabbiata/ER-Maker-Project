@@ -3,6 +3,7 @@ package com.ermaker.core;
 import com.ermaker.model.ErAttribute;
 import com.ermaker.model.ErEdge;
 import com.ermaker.model.ErNode;
+import com.ermaker.model.LinkKind;
 import com.ermaker.model.NodeType;
 import com.ermaker.model.Project;
 import com.ermaker.util.Ids;
@@ -25,6 +26,7 @@ public final class EditorModel {
     private final Set<String> selection = new LinkedHashSet<>();
     private boolean connectMode;
     private String connectSourceId;
+    private LinkKind umlKind = LinkKind.ASSOCIATION;
     private final List<ErNode> clipboard = new ArrayList<>();
     private final History history = new History();
     private final List<Runnable> listeners = new ArrayList<>();
@@ -50,6 +52,9 @@ public final class EditorModel {
     public Set<String> getSelection() { return selection; }
     public boolean isConnectMode() { return connectMode; }
     public String getConnectSourceId() { return connectSourceId; }
+    /** Tipo di collegamento UML usato quando si collegano due classi. */
+    public LinkKind getUmlKind() { return umlKind; }
+    public void setUmlKind(LinkKind k) { umlKind = k == null || !k.isUml() ? LinkKind.ASSOCIATION : k; fire(); }
     public boolean canUndo() { return history.canUndo(); }
     public boolean canRedo() { return history.canRedo(); }
     public boolean hasClipboard() { return !clipboard.isEmpty(); }
@@ -167,6 +172,16 @@ public final class EditorModel {
         return n;
     }
 
+    public ErNode addClass(double x, double y) {
+        ErNode n = new ErNode(Ids.next("node"), NodeType.CLASS, naming.klass(project.getClassCounter()), x, y);
+        project.setClassCounter(project.getClassCounter() + 1);
+        project.getNodes().add(n);
+        selection.clear();
+        selection.add(n.getId());
+        commit();
+        return n;
+    }
+
     // ------------------------------------------------------------ collegamenti
     public void setConnectMode(boolean on) {
         connectMode = on;
@@ -185,7 +200,10 @@ public final class EditorModel {
     public ErEdge addEdge(String sourceId, String targetId) {
         if (sourceId.equals(targetId) || project.findNode(sourceId) == null || project.findNode(targetId) == null
                 || hasEdgeBetween(sourceId, targetId)) return null;
-        ErEdge e = new ErEdge(Ids.next("edge"), sourceId, targetId, "[1,1]");
+        boolean uml = project.findNode(sourceId).getType() == NodeType.CLASS;
+        if (uml != (project.findNode(targetId).getType() == NodeType.CLASS)) return null;   // classi UML solo con classi
+        ErEdge e = uml ? new ErEdge(Ids.next("edge"), sourceId, targetId, "", umlKind)
+                : new ErEdge(Ids.next("edge"), sourceId, targetId, "[1,1]");
         project.getEdges().add(e);
         commit();
         return e;
@@ -211,6 +229,21 @@ public final class EditorModel {
         ErEdge e = project.findEdge(edgeId);
         if (e == null) return;
         e.setCardinality(card);
+        commit();
+    }
+
+    public void setEdgeKind(String edgeId, LinkKind kind) {
+        ErEdge e = project.findEdge(edgeId);
+        if (e == null || !e.isUml() || kind == null || !kind.isUml() || e.getKind() == kind) return;
+        e.setKind(kind);
+        commit();
+    }
+
+    /** Scambia partenza e arrivo di un collegamento (utile per frecce e rombi UML). */
+    public void reverseEdge(String edgeId) {
+        ErEdge e = project.findEdge(edgeId);
+        if (e == null) return;
+        e.reverse();
         commit();
     }
 
@@ -264,9 +297,21 @@ public final class EditorModel {
     public ErAttribute addAttribute(String nodeId) {
         ErNode n = project.findNode(nodeId);
         if (n == null) return null;
-        ErAttribute a = new ErAttribute(Ids.next("attr"), naming.attribute(n.getAttributes().size() + 1),
-                n.getAttributes().isEmpty());
+        boolean cls = n.getType() == NodeType.CLASS;
+        ErAttribute a = new ErAttribute(Ids.next("attr"),
+                cls ? naming.field(n.getAttributes().size() + 1) : naming.attribute(n.getAttributes().size() + 1),
+                !cls && n.getAttributes().isEmpty());
         n.getAttributes().add(a);
+        commit();
+        return a;
+    }
+
+    /** Aggiunge un metodo a una classe UML. */
+    public ErAttribute addMethod(String nodeId) {
+        ErNode n = project.findNode(nodeId);
+        if (n == null || n.getType() != NodeType.CLASS) return null;
+        ErAttribute a = new ErAttribute(Ids.next("meth"), naming.method(n.getMethods().size() + 1), false);
+        n.getMethods().add(a);
         commit();
         return a;
     }
@@ -288,13 +333,16 @@ public final class EditorModel {
     public void removeAttribute(String nodeId, String attrId) {
         ErNode n = project.findNode(nodeId);
         if (n == null) return;
-        if (n.getAttributes().removeIf(a -> a.getId().equals(attrId))) commit();
+        boolean removed = n.getAttributes().removeIf(a -> a.getId().equals(attrId));
+        removed |= n.getMethods().removeIf(a -> a.getId().equals(attrId));
+        if (removed) commit();
     }
 
     private ErAttribute findAttr(String nodeId, String attrId) {
         ErNode n = project.findNode(nodeId);
         if (n == null) return null;
         for (ErAttribute a : n.getAttributes()) if (a.getId().equals(attrId)) return a;
+        for (ErAttribute a : n.getMethods()) if (a.getId().equals(attrId)) return a;
         return null;
     }
 
@@ -303,6 +351,7 @@ public final class EditorModel {
         project.getEdges().clear();
         project.setEntityCounter(1);
         project.setRelationCounter(1);
+        project.setClassCounter(1);
         selection.clear();
         connectSourceId = null;
         commit();
@@ -355,6 +404,7 @@ public final class EditorModel {
         c.setY(y);
         if (suffix) c.setName(n.getName() + naming.copySuffix());
         for (ErAttribute a : c.getAttributes()) a.setId(Ids.next("attr"));
+        for (ErAttribute a : c.getMethods()) a.setId(Ids.next("meth"));
         return c;
     }
 }

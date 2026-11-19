@@ -7,7 +7,9 @@ public enum FontRole {
     ENTITY_EMPTY(11, 400, true, false),    // text-[11px] italic
     REL_TITLE(12, 700, false, false),      // font-bold text-xs
     REL_ATTR(11, 600, false, false),       // font-semibold text-[11px]
-    EDGE_LABEL(10, 700, false, true);      // font-mono font-bold text-[10px]
+    EDGE_LABEL(10, 700, false, true),      // font-mono font-bold text-[10px]
+    CLASS_TITLE(14, 700, false, false),    // nome classe UML
+    CLASS_MEMBER(12, 500, false, false);   // variabili e metodi della classe UML
 
     public final double size;
     public final int weight;

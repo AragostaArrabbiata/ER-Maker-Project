@@ -16,12 +16,14 @@ final class History {
         final List<ErEdge> edges = new ArrayList<>();
         final int entityCounter;
         final int relationCounter;
+        final int classCounter;
 
         Snapshot(Project p) {
             for (ErNode n : p.getNodes()) nodes.add(n.copy());
             for (ErEdge e : p.getEdges()) edges.add(e.copy());
             entityCounter = p.getEntityCounter();
             relationCounter = p.getRelationCounter();
+            classCounter = p.getClassCounter();
         }
 
         void restoreInto(Project p) {
@@ -31,6 +33,7 @@ final class History {
             for (ErEdge e : edges) p.getEdges().add(e.copy());
             p.setEntityCounter(entityCounter);
             p.setRelationCounter(relationCounter);
+            p.setClassCounter(classCounter);
         }
     }
 

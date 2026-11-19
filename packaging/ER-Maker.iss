@@ -42,8 +42,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 italian.AssocTask=Associa i file .erm a ER-Maker
 english.AssocTask=Associate .erm files with ER-Maker
-italian.RemoveData=Vuoi eliminare anche le impostazioni e i salvataggi automatici di ER-Maker?%n%nI tuoi progetti nella cartella Documenti\ER-Maker NON verranno cancellati.
-english.RemoveData=Do you also want to delete ER-Maker settings and autosave data?%n%nYour projects in Documents\ER-Maker will NOT be deleted.
+italian.RemoveData=Vuoi eliminare anche TUTTI i dati di ER-Maker?%n%n - Impostazioni e salvataggi automatici (AppData\ER-Maker)%n - I tuoi progetti ed esportazioni (Documenti\ER-Maker)%n - La cartella del programma%n%nATTENZIONE: i progetti in Documenti\ER-Maker verranno cancellati e non potranno essere recuperati.
+english.RemoveData=Do you also want to delete ALL ER-Maker data?%n%n - Settings and autosaves (AppData\ER-Maker)%n - Your projects and exports (Documents\ER-Maker)%n - The program folder%n%nWARNING: projects in Documents\ER-Maker will be deleted and cannot be recovered.
 italian.LaunchApp=Avvia ER-Maker
 english.LaunchApp=Launch ER-Maker
 
@@ -67,16 +67,38 @@ Root: HKA; Subkey: "Software\Classes\ERMaker.Project\shell\open\command"; ValueT
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+; la cartella principale viene sempre rimossa (anche i file creati dopo l'installazione: log, ecc.)
+Type: filesandordirs; Name: "{app}"
+
 [Code]
+procedure RemoveDirIfExists(const Dir: String);
+begin
+  if (Dir <> '') and DirExists(Dir) then
+    DelTree(Dir, True, True, True);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  DataDir: String;
+  DeleteData: Boolean;
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    DataDir := ExpandConstant('{userappdata}\ER-Maker');
-    if DirExists(DataDir) then
-      if MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-        DelTree(DataDir, True, True, True);
+    // Una sola domanda (predefinito: Si) perche' i progetti in Documenti non sono recuperabili.
+    // In disinstallazione silenziosa (/SILENT, /VERYSILENT) si cancella tutto senza chiedere.
+    DeleteData := UninstallSilent or
+      (MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES);
+    if DeleteData then
+    begin
+      // AppData: impostazioni, ripristino, log
+      RemoveDirIfExists(ExpandConstant('{userappdata}\ER-Maker'));
+      RemoveDirIfExists(ExpandConstant('{localappdata}\ER-Maker'));
+      // Documenti: progetti ed esportazioni. ER-Maker usa %USERPROFILE%\Documents anche quando
+      // Documenti e' reindirizzata (es. OneDrive), quindi si controllano entrambe le posizioni.
+      RemoveDirIfExists(ExpandConstant('{userdocs}\ER-Maker'));
+      RemoveDirIfExists(GetEnv('USERPROFILE') + '\Documents\ER-Maker');
+    end;
+    // Cartella principale (il disinstallatore stesso viene eliminato da Inno Setup alla chiusura)
+    RemoveDirIfExists(ExpandConstant('{app}'));
   end;
 end;

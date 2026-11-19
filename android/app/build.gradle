@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ermaker.mobile'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ermaker.mobile'
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName '3.0.0'
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// L'app Android e' la versione web racchiusa in una WebView: la pagina viene copiata da ../web a ogni build,
+// cosi' desktop-web e Android restano sempre uguali.
+tasks.register('syncWeb', Copy) {
+    from("${rootDir}/../web") { include 'index.html' }
+    into layout.projectDirectory.dir('src/main/assets')
+}
+preBuild.dependsOn 'syncWeb'

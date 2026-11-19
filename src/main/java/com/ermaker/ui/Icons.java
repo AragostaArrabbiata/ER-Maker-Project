@@ -46,4 +46,7 @@ public final class Icons {
     public static final String FILE = "\uf15b";
     public static final String FOLDER = "\uf07b";
     public static final String CHECK = "\uf00c";
+    public static final String CLASS = "\uf009";         // table-cells-large
+    public static final String UML_LINK = "\uf0e8";      // sitemap
+    public static final String SWAP = "\uf0ec";          // arrow-right-arrow-left
 }

@@ -38,6 +38,7 @@
 .c-red5   { -fx-text-fill: #ef4444; }
 .c-entity-dyn { -fx-text-fill: -er-entity-fg; }
 .c-emerald-dyn { -fx-text-fill: -er-rel-fg; }
+.c-class-dyn { -fx-text-fill: -er-class-fg; }
 .c-pk     { -fx-text-fill: -er-pk; }
 
 /* ---- bottoni: azzera lo stile predefinito ---- */
@@ -109,6 +110,12 @@
 .tool-entity:hover { -fx-background-color: -er-entity-bg; }
 .tool-rel { -fx-background-color: -er-rel-bg; -fx-background-radius: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 3, 0, 0, 1); }
 .tool-rel:hover { -fx-background-color: -er-rel-bg; }
+.tool-class { -fx-background-color: -er-class-bg; -fx-background-radius: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 3, 0, 0, 1); }
+.tool-class:hover { -fx-background-color: -er-class-bg; }
+.uml-kind-btn { -fx-background-color: transparent; -fx-background-radius: 6; -fx-padding: 6 8; -fx-alignment: CENTER_LEFT; }
+.uml-kind-btn:hover { -fx-background-color: #eab308; }
+.uml-kind-btn:hover .label { -fx-text-fill: #ffffff; }
+.uml-kind-on { -fx-background-color: #fef08a; }
 .tool-active, .tool-active:hover { -fx-background-color: #2563eb; }
 .tool-amber, .tool-amber:hover { -fx-background-color: #f59e0b; }
 .tool-active .label, .tool-amber .label { -fx-text-fill: #ffffff; }

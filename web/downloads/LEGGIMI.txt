@@ -1,0 +1,7 @@
+Questa cartella contiene i file scaricabili dal pulsante "Scarica app" della pagina web:
+
+  ER-Maker.zip   -> creato da make-downloads.bat / make-downloads.sh (raccoglie gli installer di dist\)
+  ER-Maker.apk   -> creato da build-apk.bat / build-apk.sh
+
+Finche' i due file non sono qui, il pulsante mostra il messaggio "file non trovato" del sito.
+Pubblica poi l'intera cartella web\ (comprese queste due) su un hosting statico.

@@ -3,6 +3,7 @@ package com.ermaker.io;
 import com.ermaker.model.ErAttribute;
 import com.ermaker.model.ErEdge;
 import com.ermaker.model.ErNode;
+import com.ermaker.model.LinkKind;
 import com.ermaker.model.NodeType;
 import com.ermaker.model.Project;
 import org.w3c.dom.Document;
@@ -40,7 +41,7 @@ public final class XmlImporter {
                 if (!(nd instanceof Element)) continue;
                 Element e = (Element) nd;
                 String tag = e.getTagName();
-                if (tag.equals("entity") || tag.equals("relationship")) {
+                if (tag.equals("entity") || tag.equals("relationship") || tag.equals("class")) {
                     String id = e.getAttribute("id");
                     if (id.isEmpty() || !ids.add(id)) id = "node_xml_" + i;
                     ErNode n = new ErNode(id, NodeType.fromKey(tag), e.getAttribute("name"),
@@ -55,6 +56,13 @@ public final class XmlImporter {
                         n.getAttributes().add(new ErAttribute(aid, a.getAttribute("name"),
                                 Boolean.parseBoolean(a.getAttribute("primaryKey"))));
                     }
+                    NodeList ms = e.getElementsByTagName("method");
+                    for (int k = 0; k < ms.getLength(); k++) {
+                        Element a = (Element) ms.item(k);
+                        String aid = a.getAttribute("id");
+                        if (aid.isEmpty()) aid = "meth_xml_" + i + "_" + k;
+                        n.getMethods().add(new ErAttribute(aid, a.getAttribute("name"), false));
+                    }
                     p.getNodes().add(n);
                 }
             }
@@ -66,7 +74,8 @@ public final class XmlImporter {
                 String id = c.getAttribute("id");
                 if (id.isEmpty()) id = "edge_xml_" + i;
                 String card = c.getAttribute("cardinality");
-                p.getEdges().add(new ErEdge(id, s, t, card.isEmpty() ? "[1,1]" : card));
+                LinkKind kind = LinkKind.fromKey(c.getAttribute("kind"));
+                p.getEdges().add(new ErEdge(id, s, t, card.isEmpty() && !kind.isUml() ? "[1,1]" : card, kind));
             }
             return p;
         } catch (IllegalArgumentException ex) {

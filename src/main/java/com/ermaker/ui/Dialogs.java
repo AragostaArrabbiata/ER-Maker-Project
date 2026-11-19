@@ -136,6 +136,24 @@ public final class Dialogs {
         return c;
     }
 
+    /** Finestra per digitare l'etichetta di un collegamento UML (molteplicita', ruolo...). */
+    public static Node editLabel(String initial, Consumer<String> apply, Runnable close) {
+        TextField tf = new TextField(initial == null ? "" : initial);
+        tf.getStyleClass().addAll("er-input", "f600");
+        VBox c = card(384);
+        Button ok = styled(new Btn(I18n.bind("dlg.label.apply"), "primary", () -> {
+            apply.accept(tf.getText().trim());
+            close.run();
+        }));
+        ok.setMaxWidth(Double.MAX_VALUE);
+        tf.setOnAction(e -> ok.fire());
+        c.getChildren().addAll(
+                header(Icons.UML_LINK, "c-amber5", I18n.bind("dlg.label.title"), close),
+                desc(I18n.bind("dlg.label.desc")), tf, ok);
+        javafx.application.Platform.runLater(() -> { tf.requestFocus(); tf.selectAll(); });
+        return c;
+    }
+
     private static VBox fieldBlock(String dotClass, StringBinding label, TextField tf) {
         Circle dot = new Circle(5);
         dot.getStyleClass().add(dotClass.equals("c-blue5") ? "dot-blue" : "dot-green");

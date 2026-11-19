@@ -10,6 +10,7 @@ public final class Project {
     private final List<ErEdge> edges = new ArrayList<>();
     private int entityCounter = 1;
     private int relationCounter = 1;
+    private int classCounter = 1;
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name == null ? "" : name; }
@@ -19,6 +20,8 @@ public final class Project {
     public void setEntityCounter(int v) { entityCounter = Math.max(1, v); }
     public int getRelationCounter() { return relationCounter; }
     public void setRelationCounter(int v) { relationCounter = Math.max(1, v); }
+    public int getClassCounter() { return classCounter; }
+    public void setClassCounter(int v) { classCounter = Math.max(1, v); }
 
     public ErNode findNode(String id) {
         for (ErNode n : nodes) if (n.getId().equals(id)) return n;

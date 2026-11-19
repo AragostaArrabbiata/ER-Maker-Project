@@ -6,11 +6,13 @@ call tools\check-jdk.bat || goto fail
 if exist build\selftest rmdir /s /q build\selftest
 mkdir build\selftest
 rem Compila solo la logica (senza JavaFX): modello, JSON, layout, export, editor, impostazioni
-javac -encoding UTF-8 -nowarn -d build\selftest tests\SelfTest.java tests\XmlTest.java src\main\java\com\ermaker\model\*.java src\main\java\com\ermaker\util\*.java src\main\java\com\ermaker\io\*.java src\main\java\com\ermaker\layout\*.java src\main\java\com\ermaker\core\*.java src\main\java\com\ermaker\service\AppPaths.java src\main\java\com\ermaker\service\AppLog.java src\main\java\com\ermaker\service\Settings.java
+javac -encoding UTF-8 -nowarn -d build\selftest tests\SelfTest.java tests\XmlTest.java tests\UmlTest.java src\main\java\com\ermaker\model\*.java src\main\java\com\ermaker\util\*.java src\main\java\com\ermaker\io\*.java src\main\java\com\ermaker\layout\*.java src\main\java\com\ermaker\core\*.java src\main\java\com\ermaker\service\AppPaths.java src\main\java\com\ermaker\service\AppLog.java src\main\java\com\ermaker\service\Settings.java
 if errorlevel 1 goto fail
 java -cp build\selftest SelfTest
 if errorlevel 1 goto fail
 java -cp build\selftest XmlTest
+if errorlevel 1 goto fail
+java -cp build\selftest UmlTest
 if errorlevel 1 goto fail
 echo.
 echo Tutti i test sono passati.

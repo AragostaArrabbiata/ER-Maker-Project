@@ -30,7 +30,13 @@ public final class PropertiesPanel extends VBox {
     private final TextField nameField = new TextField();
     private final Label attrTitle = new Label();
     private final VBox attrList = new VBox(8);
+    private final Label addText = new Label();
+    private final Label legend = new Label();
+    private final Label methodTitle = new Label();
+    private final VBox methodList = new VBox(8);
+    private final VBox methodSection = new VBox(12);
     private final Map<String, TextField> attrFields = new HashMap<>();
+    private String methodSignature = "";
 
     private String shownNodeId;
     private String attrSignature = "";
@@ -75,12 +81,14 @@ public final class PropertiesPanel extends VBox {
         nameField.getStyleClass().add("er-input");
         VBox nameBox = new VBox(4, UiKit.text(I18n.bind("panel.name"), "text-12", "f500", "c-text2"), nameField);
 
-        Button add = UiKit.button(UiKit.row(4, UiKit.icon(Icons.PLUS, 10, "c-white"),
-                UiKit.text(I18n.bind("panel.addAttr"), "text-11", "f500", "c-white")), "btn-blue-small");
+        addText.getStyleClass().addAll("text-11", "f500", "c-white");
+        addText.textProperty().bind(I18n.bind("panel.addAttr"));
+        Button add = UiKit.button(UiKit.row(4, UiKit.icon(Icons.PLUS, 10, "c-white"), addText), "btn-blue-small");
         attrTitle.getStyleClass().addAll("text-12", "f700", "c-text2");
         HBox attrHeader = new HBox(attrTitle, UiKit.spacer(), add);
         attrHeader.setAlignment(Pos.CENTER_LEFT);
-        Label legend = UiKit.text(I18n.bind("panel.legend"), "text-10", "c-faint");
+        legend.getStyleClass().addAll("text-10", "c-faint");
+        legend.textProperty().bind(I18n.bind("panel.legend"));
         legend.setWrapText(true);
         legend.setMaxWidth(Double.MAX_VALUE);
 
@@ -95,6 +103,23 @@ public final class PropertiesPanel extends VBox {
         VBox attrSection = new VBox(12, attrHeader, legend, attrScroll);
         attrSection.getStyleClass().add("props-section");
 
+        // ---- metodi (solo classi UML)
+        methodTitle.getStyleClass().addAll("text-12", "f700", "c-text2");
+        methodTitle.textProperty().bind(I18n.bind("panel.methods"));
+        Button addMeth = UiKit.button(UiKit.row(4, UiKit.icon(Icons.PLUS, 10, "c-white"),
+                UiKit.text(I18n.bind("panel.addMethod"), "text-11", "f500", "c-white")), "btn-blue-small");
+        HBox methHeader = new HBox(methodTitle, UiKit.spacer(), addMeth);
+        methHeader.setAlignment(Pos.CENTER_LEFT);
+        ScrollPane methScroll = new ScrollPane(methodList);
+        methScroll.setFitToWidth(true);
+        methScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        methScroll.setMaxHeight(256);
+        methScroll.getStyleClass().add("clear-scroll");
+        methScroll.setFocusTraversable(false);
+        methodList.setPadding(new Insets(0, 4, 0, 0));
+        methodSection.getChildren().addAll(methHeader, methScroll);
+        methodSection.getStyleClass().add("props-section");
+
         Button del = UiKit.button(UiKit.row(8, UiKit.icon(Icons.TRASH_CAN, 12, "c-red"),
                 UiKit.text(I18n.bind("panel.delete"), "text-12", "f600", "c-red")), "btn-danger-wide");
         del.setMaxWidth(Double.MAX_VALUE);
@@ -103,7 +128,7 @@ public final class PropertiesPanel extends VBox {
         delBox.getStyleClass().add("props-section-top");
         delBox.setPadding(new Insets(16, 0, 0, 0));
 
-        form.getChildren().addAll(typeBox, nameBox, attrSection, delBox);
+        form.getChildren().addAll(typeBox, nameBox, attrSection, methodSection, delBox);
 
         VBox content = new VBox(16, noSelection, form);
         content.setPadding(new Insets(16));
@@ -117,6 +142,7 @@ public final class PropertiesPanel extends VBox {
 
         // ---- azioni
         add.setOnAction(e -> { if (shownNodeId != null) model.addAttribute(shownNodeId); });
+        addMeth.setOnAction(e -> { if (shownNodeId != null) model.addMethod(shownNodeId); });
         del.setOnAction(e -> model.deleteSelected());
 
         nameField.textProperty().addListener((o, a, b) -> {
@@ -149,12 +175,20 @@ public final class PropertiesPanel extends VBox {
         if (!has) {
             shownNodeId = null;
             attrSignature = "";
+            methodSignature = "";
             return;
         }
-        boolean ent = n.getType() == NodeType.ENTITY;
-        typeField.setText(I18n.get(ent ? "panel.type.entity" : "panel.type.relationship")
-                .toUpperCase(I18n.localeProperty().get()));
-        attrTitle.setText(I18n.get(ent ? "panel.attrs.entity" : "panel.attrs.relationship"));
+        boolean cls = n.getType() == NodeType.CLASS;
+        String typeKey = cls ? "panel.type.class" : (n.getType() == NodeType.ENTITY ? "panel.type.entity" : "panel.type.relationship");
+        typeField.setText(I18n.get(typeKey).toUpperCase(I18n.localeProperty().get()));
+        attrTitle.setText(I18n.get(cls ? "panel.fields"
+                : (n.getType() == NodeType.ENTITY ? "panel.attrs.entity" : "panel.attrs.relationship")));
+        addText.textProperty().unbind();
+        addText.textProperty().bind(I18n.bind(cls ? "panel.addField" : "panel.addAttr"));
+        legend.textProperty().unbind();
+        legend.textProperty().bind(I18n.bind(cls ? "panel.legend.class" : "panel.legend"));
+        methodSection.setVisible(cls);
+        methodSection.setManaged(cls);
 
         if (forceRebuild || !n.getId().equals(shownNodeId)) {
             shownNodeId = n.getId();
@@ -162,6 +196,7 @@ public final class PropertiesPanel extends VBox {
             nameField.setText(n.getName());
             updating = false;
             rebuildAttributes(n);
+            rebuildMethods(n);
             forceRebuild = false;
         } else {
             if (!nameField.isFocused() && !nameField.getText().equals(n.getName())) {
@@ -172,12 +207,61 @@ public final class PropertiesPanel extends VBox {
             if (!signature(n).equals(attrSignature)) {
                 rebuildAttributes(n);
             } else {
-                for (ErAttribute a : n.getAttributes()) {
-                    TextField tf = attrFields.get(a.getId());
-                    if (tf != null && !tf.isFocused() && !tf.getText().equals(a.getName())) tf.setText(a.getName());
-                }
+                syncFields(n.getAttributes());
+            }
+            if (!methodsSignature(n).equals(methodSignature)) {
+                rebuildMethods(n);
+            } else {
+                syncFields(n.getMethods());
             }
         }
+    }
+
+    private void syncFields(java.util.List<ErAttribute> list) {
+        for (ErAttribute a : list) {
+            TextField tf = attrFields.get(a.getId());
+            if (tf != null && !tf.isFocused() && !tf.getText().equals(a.getName())) tf.setText(a.getName());
+        }
+    }
+
+    private static String methodsSignature(ErNode n) {
+        StringBuilder sb = new StringBuilder(n.getId());
+        for (ErAttribute a : n.getMethods()) sb.append('|').append(a.getId());
+        return sb.toString();
+    }
+
+    private static boolean isMethodId(ErNode n, String id) {
+        for (ErAttribute m : n.getMethods()) if (m.getId().equals(id)) return true;
+        return false;
+    }
+
+    private void rebuildMethods(ErNode n) {
+        methodSignature = methodsSignature(n);
+        methodList.getChildren().clear();
+        if (n.getMethods().isEmpty()) {
+            methodList.getChildren().add(UiKit.text(I18n.get("panel.noMethods"), "text-11", "c-faint", "italic"));
+            return;
+        }
+        for (ErAttribute a : n.getMethods()) methodList.getChildren().add(memberRow(n.getId(), a, false));
+    }
+
+    /** Riga di una variabile/metodo di classe: campo di testo + pulsante elimina (niente PK). */
+    private HBox memberRow(String nodeId, ErAttribute a, boolean withPk) {
+        final String attrId = a.getId();
+        TextField tf = new TextField(a.getName());
+        tf.getStyleClass().add("attr-input");
+        HBox.setHgrow(tf, Priority.ALWAYS);
+        tf.setOnAction(e -> model.renameAttribute(nodeId, attrId, tf.getText()));
+        tf.focusedProperty().addListener((o, was, now) -> {
+            if (!now) model.renameAttribute(nodeId, attrId, tf.getText());
+        });
+        attrFields.put(attrId, tf);
+        Button rm = UiKit.iconButton(Icons.XMARK, 12, "c-red5", "plain-btn", "pk-btn");
+        rm.setOnAction(e -> model.removeAttribute(nodeId, attrId));
+        HBox row = new HBox(4, tf, rm);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("attr-row");
+        return row;
     }
 
     private static String signature(ErNode n) {
@@ -189,9 +273,14 @@ public final class PropertiesPanel extends VBox {
     private void rebuildAttributes(ErNode n) {
         attrSignature = signature(n);
         attrList.getChildren().clear();
-        attrFields.clear();
+        attrFields.keySet().removeIf(k -> !isMethodId(n, k));
         if (n.getAttributes().isEmpty()) {
-            attrList.getChildren().add(UiKit.text(I18n.get("panel.noAttrs"), "text-11", "c-faint", "italic"));
+            attrList.getChildren().add(UiKit.text(I18n.get(n.getType() == NodeType.CLASS ? "panel.noFields" : "panel.noAttrs"),
+                    "text-11", "c-faint", "italic"));
+            return;
+        }
+        if (n.getType() == NodeType.CLASS) {
+            for (ErAttribute a : n.getAttributes()) attrList.getChildren().add(memberRow(n.getId(), a, false));
             return;
         }
         final String nodeId = n.getId();

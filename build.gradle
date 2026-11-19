@@ -30,11 +30,13 @@ application {
 }
 
 def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+def isMac     = org.gradle.internal.os.OperatingSystem.current().isMacOsX()
 
 // ---------------------------------------------------------------------------
 // Pacchetto distribuibile: runtime Java ridotto (jlink) + ER-Maker.exe (jpackage)
 //   gradle jpackageImage  -> build/jpackage/ER-Maker/ER-Maker.exe   (app portabile, senza installer)
 //   gradle jpackage       -> installer .exe creato da jpackage        (richiede WiX Toolset 3.x)
+// Linux: build-installer-linux.sh (.run autoestraente + .deb/.rpm)   macOS: build-installer-mac.sh (.dmg)
 // Installer con procedura guidata + disinstallatore (consigliato): packaging/ER-Maker.iss (Inno Setup)
 // ---------------------------------------------------------------------------
 jlink {
@@ -59,6 +61,21 @@ jlink {
                 '--win-upgrade-uuid', '4bc58609-bc40-418d-a2fb-890d3cbcce2f',
                 '--description', 'ER-Maker - Modellatore ER',
                 '--license-file', file('packaging/LICENSE.txt').absolutePath,
+                '--file-associations', file('packaging/erm-association.properties').absolutePath
+            ]
+        } else if (isMac) {
+            installerType = 'dmg'
+            def icns = file('packaging/er-maker.icns')   // creata da build-installer-mac.sh
+            imageOptions = (icns.exists() ? ['--icon', icns.absolutePath] : []) + [
+                '--mac-package-name', 'ER-Maker',
+                '--file-associations', file('packaging/erm-association.properties').absolutePath
+            ]
+        } else {
+            installerType = 'deb'
+            imageOptions = ['--icon', file('src/main/resources/icons/er-maker.png').absolutePath]
+            installerOptions = [
+                '--linux-shortcut', '--linux-package-name', 'er-maker',
+                '--linux-menu-group', 'Development;Education',
                 '--file-associations', file('packaging/erm-association.properties').absolutePath
             ]
         }
