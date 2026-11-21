@@ -1,0 +1,20 @@
+ER-Maker per Android
+====================
+
+INSTALLAZIONE
+  1. Estrai lo zip (app "File" / "Files by Google": tocca lo zip > Estrai).
+  2. Tocca ER-Maker.apk e conferma l'installazione.
+     Se Android lo chiede, consenti "Installa app sconosciute" per l'app da cui l'hai aperto.
+  Funziona su telefoni e tablet con Android 7.0 o superiore.
+
+DOVE VENGONO SALVATI I DATI
+  Il lavoro in corso si salva da solo dentro l'app.
+  I file che salvi con "Salva", "SVG" o "PNG" vanno nella cartella che scegli tu.
+
+DISINSTALLAZIONE
+  Su Android un file non puo' cancellare un'app: la disinstallazione la fa il sistema.
+    Impostazioni > App > ER-Maker > Disinstalla
+    (oppure tieni premuta l'icona di ER-Maker > Disinstalla)
+  Android elimina l'app e tutti i suoi dati interni (salvataggio automatico compreso).
+  I file .erm / .svg / .png che hai salvato tu restano dove li hai messi: cancellali dall'app "File"
+  se non ti servono piu'.

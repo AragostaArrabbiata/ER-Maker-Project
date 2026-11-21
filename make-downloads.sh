@@ -1,7 +1,16 @@
 #!/bin/sh
-# Raccoglie gli installer gia' creati in dist/ (esclusa l'.apk) nel file web/downloads/ER-Maker.zip.
+# Copia i 4 zip gia' creati in dist/ (Windows, Linux, macOS, Android) in web/downloads/,
+# da dove li scarica il pulsante "Scarica app" della pagina web.
 cd "$(dirname "$0")" || exit 1
-[ -d dist ] && [ -n "$(ls -A dist 2>/dev/null)" ] || { echo "dist/ e' vuota: esegui prima i build-installer-*"; exit 1; }
-command -v zip >/dev/null 2>&1 || { echo "Serve zip (sudo apt install zip)"; exit 1; }
-mkdir -p web/downloads; rm -f web/downloads/ER-Maker.zip
-(cd dist && zip -r ../web/downloads/ER-Maker.zip . -x ER-Maker.apk) && echo "[FATTO] web/downloads/ER-Maker.zip"
+mkdir -p web/downloads
+N=0
+for OS in Windows Linux macOS Android; do
+    if [ -f "dist/ER-Maker-$OS.zip" ]; then
+        cp "dist/ER-Maker-$OS.zip" web/downloads/ && echo "[OK]     web/downloads/ER-Maker-$OS.zip" && N=$((N+1))
+    else
+        case "$OS" in macOS) B=mac ;; *) B=$(echo "$OS" | tr 'A-Z' 'a-z') ;; esac
+        echo "[MANCA]  dist/ER-Maker-$OS.zip   (si crea con build-zip-$B.*)"
+    fi
+done
+[ "$N" -gt 0 ] || { echo "Nessuno zip in dist/: esegui prima i build-zip-*"; exit 1; }
+echo "[FATTO] $N zip su 4 copiati in web/downloads/"

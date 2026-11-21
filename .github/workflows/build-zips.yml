@@ -1,0 +1,149 @@
+# ER-Maker - costruisce gli zip da distribuire (Windows, Linux, macOS, Android) su GitHub.
+#
+# Come si usa:
+#   - a mano:   scheda "Actions" > "Build zip ER-Maker" > "Run workflow"
+#   - release:  crea un tag che inizia con "v" (es. v3.0.1): gli zip vengono anche allegati a una Release
+# Gli zip si scaricano dalla pagina dell'esecuzione, sezione "Artifacts":
+#   - "ER-Maker-tutti-gli-zip"  = i 4 zip insieme (+ la versione Mac nativa Apple Silicon)
+#   - un artifact per ogni sistema (utile se uno solo dei lavori e' fallito)
+#
+# Gli zip sono costruiti con gli stessi script che usi in locale (build-zip-*.bat / .sh).
+
+name: Build zip ER-Maker
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Crea ER-Maker-Windows.zip
+        shell: cmd
+        run: call build-zip-windows.bat < nul
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ER-Maker-Windows
+          path: dist/ER-Maker-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
+        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+      - name: Crea ER-Maker-Linux.zip
+        run: sh build-zip-linux.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ER-Maker-Linux
+          path: dist/ER-Maker-Linux.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Intel: gira su tutti i Mac (sui Mac Apple Silicon tramite Rosetta) -> e' lo zip "ER-Maker-macOS.zip"
+          - runner: macos-15-intel
+            arch: Intel
+          # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi
+          - runner: macos-latest
+            arch: AppleSilicon
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
+        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+      - name: Crea ER-Maker-macOS.zip
+        run: sh build-zip-mac.sh
+      - name: Nome con il tipo di Mac
+        run: mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ER-Maker-macOS-${{ matrix.arch }}
+          path: dist/ER-Maker-macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
+        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+      - name: Prepara l'Android SDK (gia' presente sulla macchina)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+      - name: Crea ER-Maker-Android.zip
+        run: sh build-zip-android.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ER-Maker-Android
+          path: dist/ER-Maker-Android.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  raccolta:
+    name: Raccolta dei 4 zip
+    needs: [windows, linux, macos, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # serve solo per allegare gli zip a una Release quando si crea un tag
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: zip
+          merge-multiple: true
+      - name: Nomi finali (macOS = versione Intel, funziona su tutti i Mac)
+        run: |
+          mv zip/ER-Maker-macOS-Intel.zip zip/ER-Maker-macOS.zip
+          ls -lh zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ER-Maker-tutti-gli-zip
+          path: zip/*.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Allega gli zip alla Release (solo sui tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" zip/*.zip --repo "$GITHUB_REPOSITORY" --title "ER-Maker $GITHUB_REF_NAME" --generate-notes

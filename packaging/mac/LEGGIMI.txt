@@ -1,0 +1,23 @@
+ER-Maker per macOS
+==================
+
+AVVIO
+  1. Apri lo zip (doppio click): compare la cartella ER-Maker.
+  2. (Facoltativo) trascina ER-Maker.app in Applicazioni.
+  3. Primo avvio: l'app non e' firmata/notarizzata da Apple, quindi macOS la blocca.
+     Clic destro su ER-Maker.app > Apri > Apri.
+     Se non compare "Apri", dal Terminale:  xattr -dr com.apple.quarantine /percorso/ER-Maker.app
+  Non serve installare Java. Il tipo di Mac per cui e' costruita questa versione (Intel o Apple Silicon)
+  e' scritto in fondo a questo file; la versione Intel gira anche su Apple Silicon con Rosetta.
+
+DOVE VENGONO SALVATI I DATI
+  Salvataggi automatici e impostazioni:  ~/Library/Application Support/ER-Maker
+  Progetti ed esportazioni:              ~/Documents/ER-Maker
+
+DISINSTALLAZIONE
+  Doppio click su "Disinstalla ER-Maker.command" (stessa cartella di ER-Maker.app).
+  La prima volta macOS potrebbe bloccarlo: clic destro > Apri > Apri.
+  Si apre il Terminale, mostra cosa verra' eliminato, chiede una conferma e poi cancella:
+    - la cartella intera di ER-Maker (e ER-Maker.app se l'hai copiata in Applicazioni)
+    - ~/Library/Application Support/ER-Maker
+    - ~/Documents/ER-Maker   (progetti ed esportazioni: NON si recuperano!)

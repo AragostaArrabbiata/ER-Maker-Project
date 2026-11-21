@@ -18,6 +18,7 @@ Prerequisito unico: **JDK 21** (non il solo JRE), es. Eclipse Temurin → https:
 | Provare l'app subito | `run-dev.bat` |
 | Verificare la logica (senza interfaccia) | `run-tests.bat` |
 | Creare `ER-Maker.exe` + installer | `build-installer.bat` |
+| Creare lo zip da distribuire (con disinstallatore) | `build-zip-windows.bat` |
 
 `build-installer.bat`:
 1. controlla il JDK (≥ 17, con `jpackage`);
@@ -33,6 +34,39 @@ Prerequisito unico: **JDK 21** (non il solo JRE), es. Eclipse Temurin → https:
 
 Su Linux/macOS: `./run-dev.sh`, `./run-tests.sh`, `./build-installer-linux.sh`, `./build-installer-mac.sh` (vedi sezione 8).
 Il pacchetto `.exe` si costruisce solo su Windows, quelli Linux/macOS solo sul rispettivo sistema.
+
+### Zip da distribuire al pubblico (uno per sistema operativo)
+
+Ogni sistema ha il suo zip, con **un'unica cartella `ER-Maker`** dentro: app pronta (runtime Java incluso, nessuna installazione),
+file di disinstallazione e `LEGGIMI.txt`. La pagina web (`web/`) fa scegliere all'utente tra i 4.
+
+| Sistema | Si crea con (sul sistema indicato) | File in `dist/` | Dentro la cartella `ER-Maker` |
+|---|---|---|---|
+| Windows | `build-zip-windows.bat` (Windows) | `ER-Maker-Windows.zip` | `ER-Maker.exe`, `Disinstalla-ER-Maker.bat` |
+| Linux | `./build-zip-linux.sh` (Linux) | `ER-Maker-Linux.zip` | `bin/ER-Maker`, `Disinstalla-ER-Maker.sh` |
+| macOS | `./build-zip-mac.sh` (Mac) | `ER-Maker-macOS.zip` | `ER-Maker.app`, `Disinstalla ER-Maker.command` |
+| Android | `build-zip-android.bat` / `./build-zip-android.sh` (serve l'Android SDK) | `ER-Maker-Android.zip` | `ER-Maker.apk`, `LEGGIMI.txt` |
+
+Windows, Linux e macOS vanno costruiti **ciascuno sul proprio sistema** (il runtime Java e JavaFX sono specifici della piattaforma;
+Intel e Apple Silicon richiedono due Mac diversi). Poi `make-downloads.bat/.sh` copia gli zip in `web/downloads/` per il sito.
+
+**Senza avere Linux, Mac o l'Android SDK**: il workflow `.github/workflows/build-zips.yml` costruisce gli zip su GitHub (macchine Windows,
+Linux, macOS Intel e Apple Silicon, Android). Lo avvii da *Actions → Build zip ER-Maker → Run workflow* e scarichi l'artifact
+`ER-Maker-tutti-gli-zip`; se crei un tag `v…` (es. `v3.0.1`) gli zip vengono allegati anche a una Release. Lo zip `ER-Maker-macOS.zip`
+e' la versione Intel (gira su tutti i Mac, su quelli Apple Silicon con Rosetta); la versione nativa e' `ER-Maker-macOS-AppleSilicon.zip`.
+
+**Disinstallazione** (doppio click sul file dentro la cartella `ER-Maker`): mostra cosa verra' eliminato, chiede **una** conferma
+(predefinito *Sì*) e poi cancella la cartella intera del programma e le cartelle dei dati. Senza domande: `/yes` (Windows) o `--yes` (Linux/macOS).
+
+| Sistema | Cartelle eliminate oltre alla cartella del programma |
+|---|---|
+| Windows | `%APPDATA%\ER-Maker` (salvataggi automatici e impostazioni), `Documenti\ER-Maker` (progetti ed esportazioni) |
+| Linux | `~/.config/er-maker`, `~/Documents/ER-Maker` |
+| macOS | `~/Library/Application Support/ER-Maker` (+ `Caches`, `Logs`), `~/Documents/ER-Maker`, `ER-Maker.app` in Applicazioni |
+| Android | nessun file: si disinstalla dalle Impostazioni di Android, che toglie anche i dati interni dell'app |
+
+I progetti in `Documenti\ER-Maker` **non sono recuperabili** dopo la disinstallazione. Per sicurezza il disinstallatore non cancella nulla
+se non si trova nella cartella di ER-Maker (controlla `ER-Maker.exe` / `bin/ER-Maker` / `ER-Maker.app`) e rifiuta Desktop, Documenti e Download.
 
 ---------------------------------------------------------------------------
 
@@ -79,9 +113,12 @@ ER-Maker/
 ├─ build.gradle  settings.gradle  gradle.properties     build + jlink/jpackage
 ├─ run-dev.bat  run-tests.bat  build-installer.bat      script Windows (.sh equivalenti per Linux/macOS)
 ├─ build-installer-linux.sh  build-installer-mac.sh  build-apk.bat/.sh  make-downloads.bat/.sh
+├─ build-zip-windows.bat  build-zip-linux.sh  build-zip-mac.sh  build-zip-android.bat/.sh   zip da distribuire
+├─ .github/workflows/build-zips.yml   costruisce i 4 zip su GitHub Actions
 ├─ tools/            check-jdk  ensure-gradle  (.bat e .sh)
 ├─ packaging/        ER-Maker.iss (installer Windows), er-maker.ico, LICENSE.txt, erm-association.properties
-│                    linux/ (install.sh uninstall.sh make-run.sh)   mac/ (uninstall-mac.command)
+│                    linux/ (install.sh uninstall.sh make-run.sh Disinstalla-ER-Maker.sh)   mac/ (uninstall-mac.command, Disinstalla ER-Maker.command)
+│                    windows/ (Disinstalla-ER-Maker.bat)   android/   make-zip.sh   (LEGGIMI.txt in ogni cartella)
 ├─ web/              index.html (versione web/PWA), manifest, service worker, downloads/
 ├─ android/          progetto Android (WebView che mostra web/index.html)
 ├─ tests/            SelfTest.java  XmlTest.java  UmlTest.java   test della logica (senza JavaFX)
@@ -225,9 +262,9 @@ clic destro → Apri, oppure `xattr -dr com.apple.quarantine /Applications/ER-Ma
 rinomina, attributi/variabili/metodi, trascinamento, zoom con rotella o pizzico a due dita, undo/redo, salvataggio automatico nel
 browser, apri/salva `.erm` compatibile con l'app desktop, export SVG/PNG). Non ha: temi scuri del disegno, import/export XML e JPG,
 ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`.
-Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e funziona offline. Il pulsante **Scarica app** scarica
-`web/downloads/ER-Maker.zip` e `web/downloads/ER-Maker.apk`: i due file vanno creati con `make-downloads.bat/.sh`
-(zip degli installer in `dist/`) e `build-apk.bat/.sh`.
+Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e funziona offline. Il pulsante **Scarica app** propone i 4 zip
+(`web/downloads/ER-Maker-Windows.zip`, `-macOS.zip`, `-Linux.zip`, `-Android.zip`), mettendo per primo il sistema rilevato:
+i file si creano con i `build-zip-*` (vedi sezione 1) e si copiano nel sito con `make-downloads.bat/.sh`.
 
 **Android (.apk)** — `build-apk.bat` / `./build-apk.sh` creano `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
 `web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). Servono JDK 17+,

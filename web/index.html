@@ -33,7 +33,7 @@ a.btn{border:1px solid var(--blue);border-radius:8px;padding:10px;background:var
 <svg id="cv"><defs><pattern id="gp" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#9ca3af" opacity=".4"/></pattern></defs><rect width="100%" height="100%" fill="url(#gp)"/><g id="v"></g></svg>
 <aside id="pn" class="hide"></aside></div>
 <div id="t"></div><input type="file" id="fi" hidden>
-<dialog id="dd"><h3 id="dh"></h3><p id="dp"></p><a class="btn" href="downloads/ER-Maker.zip" download>.zip — Windows / Linux / macOS</a><a class="btn" href="downloads/ER-Maker.apk" download>.apk — Android</a><button id="dc" style="width:100%"></button></dialog>
+<dialog id="dd"><h3 id="dh"></h3><p id="dp"></p><a class="btn" data-os="Windows" href="downloads/ER-Maker-Windows.zip" download>Windows (.zip)</a><a class="btn" data-os="macOS" href="downloads/ER-Maker-macOS.zip" download>macOS (.zip)</a><a class="btn" data-os="Linux" href="downloads/ER-Maker-Linux.zip" download>Linux (.zip)</a><a class="btn" data-os="Android" href="downloads/ER-Maker-Android.zip" download>Android (.zip)</a><button id="dc" style="width:100%"></button></dialog>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),IT=(navigator.language||'').slice(0,2)=='it',tr=a=>a[IT?1:0];
@@ -162,7 +162,9 @@ btn('bl','',tr(['Link','Collega']),()=>setMode(mode=='link'?'sel':'link'));
 const us=document.createElement('select');us.title='UML';us.innerHTML=Object.keys(KD).map(k=>`<option value="${k}">UML: ${tr(KN[k])}</option>`).join('');us.onchange=()=>{uk=us.value;setMode('link')};tb.appendChild(us);
 btn('bu','','↶',()=>hist(-1));btn('br2','','↷',()=>hist(1));btn('bd','',tr(['Delete','Elimina']),del);btn('bf','',tr(['Fit','Adatta']),fit);btn('bz','','+',()=>zoom(1.2));btn('bm','','−',()=>zoom(1/1.2));
 $('#op').textContent=tr(['Open','Apri']);$('#sv').textContent=tr(['Save','Salva']);$('#da').textContent='⬇ '+tr(['Download app','Scarica app']);
-$('#dh').textContent=tr(['Download ER-Maker','Scarica ER-Maker']);$('#dp').textContent=tr(['Desktop app (zip) or Android app (apk).','App per computer (zip) o per Android (apk).']);$('#dc').textContent=tr(['Close','Chiudi']);
+$('#dh').textContent=tr(['Download ER-Maker','Scarica ER-Maker']);$('#dp').textContent=tr(['Choose your system, unzip and run the app. The “Uninstall” file in the folder removes everything.','Scegli il tuo sistema, estrai lo zip e avvia l’app. Il file “Disinstalla” nella cartella elimina tutto.']);$('#dc').textContent=tr(['Close','Chiudi']);
+{const u=navigator.userAgent,os=/Android/i.test(u)?'Android':/iPhone|iPad|iPod/i.test(u)?'':/Mac/i.test(u)?'macOS':/Win/i.test(u)?'Windows':/Linux|X11/i.test(u)?'Linux':'',d=$('#dd'),a=os&&d.querySelector('[data-os="'+os+'"]');
+ if(a){a.textContent+=' — '+tr(['recommended','consigliato']);d.insertBefore(a,d.querySelector('a'))}}
 $('#da').onclick=()=>$('#dd').showModal();$('#dc').onclick=()=>$('#dd').close();if(window.AndroidBridge)$('#da').style.display='none';
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key=='Escape')setMode('sel');else if(e.key=='Delete'||e.key=='Backspace')del();
  else if((e.ctrlKey||e.metaKey)&&e.key=='z'){e.preventDefault();hist(e.shiftKey?1:-1)}else if((e.ctrlKey||e.metaKey)&&e.key=='y'){e.preventDefault();hist(1)}else if((e.ctrlKey||e.metaKey)&&e.key=='s'){e.preventDefault();sav()}});

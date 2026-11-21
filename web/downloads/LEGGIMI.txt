@@ -1,7 +1,10 @@
-Questa cartella contiene i file scaricabili dal pulsante "Scarica app" della pagina web:
+Questa cartella contiene i file scaricabili dal pulsante "Scarica app" della pagina web (uno per sistema):
 
-  ER-Maker.zip   -> creato da make-downloads.bat / make-downloads.sh (raccoglie gli installer di dist\)
-  ER-Maker.apk   -> creato da build-apk.bat / build-apk.sh
+  ER-Maker-Windows.zip   -> creato da build-zip-windows.bat   (su Windows)
+  ER-Maker-Linux.zip     -> creato da build-zip-linux.sh      (su Linux)
+  ER-Maker-macOS.zip     -> creato da build-zip-mac.sh        (su un Mac)
+  ER-Maker-Android.zip   -> creato da build-zip-android.bat / .sh   (serve l'Android SDK)
 
-Finche' i due file non sono qui, il pulsante mostra il messaggio "file non trovato" del sito.
-Pubblica poi l'intera cartella web\ (comprese queste due) su un hosting statico.
+Gli zip nascono nella cartella dist\: poi make-downloads.bat / make-downloads.sh li copiano qui.
+Un zip mancante fa mostrare al sito il messaggio "file non trovato" solo per quel sistema.
+Pubblica l'intera cartella web\ (comprese queste) su un hosting statico.

@@ -1,0 +1,21 @@
+ER-Maker per Windows
+====================
+
+AVVIO
+  1. Estrai tutto lo zip (clic destro > "Estrai tutto...") in una cartella a tua scelta.
+  2. Apri la cartella ER-Maker e fai doppio click su ER-Maker.exe.
+  Non serve installare nulla, nemmeno Java.
+  Se Windows mostra "Windows ha protetto il PC": clic su "Ulteriori informazioni" > "Esegui comunque"
+  (l'app non e' firmata digitalmente).
+
+DOVE VENGONO SALVATI I DATI
+  Salvataggi automatici e impostazioni:  %APPDATA%\ER-Maker
+  Progetti ed esportazioni:              Documenti\ER-Maker
+
+DISINSTALLAZIONE
+  Doppio click su Disinstalla-ER-Maker.bat (e' nella stessa cartella di ER-Maker.exe).
+  Mostra cosa verra' eliminato, chiede una conferma e poi cancella:
+    - la cartella intera di ER-Maker
+    - %APPDATA%\ER-Maker
+    - Documenti\ER-Maker   (progetti ed esportazioni: NON si recuperano!)
+  Prima di disinstallare copia altrove i progetti che vuoi conservare.

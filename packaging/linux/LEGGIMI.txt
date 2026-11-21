@@ -1,0 +1,21 @@
+ER-Maker per Linux
+==================
+
+AVVIO
+  1. Estrai lo zip dove vuoi:   unzip ER-Maker-Linux.zip      (o con il gestore di archivi)
+  2. Avvia:                     ER-Maker/bin/ER-Maker
+  Non serve installare Java. Se il file non parte, rendilo eseguibile:  chmod +x ER-Maker/bin/ER-Maker
+  Il tipo di processore per cui e' costruita questa versione e' scritto in fondo a questo file.
+
+DOVE VENGONO SALVATI I DATI
+  Salvataggi automatici e impostazioni:  ~/.config/er-maker
+  Progetti ed esportazioni:              ~/Documents/ER-Maker
+
+DISINSTALLAZIONE
+  Doppio click su Disinstalla-ER-Maker.sh (se il file manager lo apre come testo, scegli "Esegui"
+  oppure da terminale:  sh ER-Maker/Disinstalla-ER-Maker.sh).
+  Mostra cosa verra' eliminato, chiede una conferma e poi cancella:
+    - la cartella intera di ER-Maker
+    - ~/.config/er-maker
+    - ~/Documents/ER-Maker   (progetti ed esportazioni: NON si recuperano!)
+  Senza domande:  sh ER-Maker/Disinstalla-ER-Maker.sh --yes

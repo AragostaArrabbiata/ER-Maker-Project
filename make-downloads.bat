@@ -1,11 +1,22 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-rem Raccoglie gli installer gia' creati in dist\ nel file web\downloads\ER-Maker.zip (scaricabile dalla pagina web).
-if not exist dist ( echo Cartella dist non trovata: esegui prima build-installer.bat ^(e gli altri build^). & pause & exit /b 1 )
+rem Copia i 4 zip gia' creati in dist\ ^(Windows, Linux, macOS, Android^) in web\downloads\,
+rem da dove li scarica il pulsante "Scarica app" della pagina web.
 if not exist web\downloads mkdir web\downloads
-if exist web\downloads\ER-Maker.zip del web\downloads\ER-Maker.zip
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$f = Get-ChildItem -Path 'dist' -Exclude 'ER-Maker.apk'; if (-not $f) { exit 2 }; Compress-Archive -Path $f.FullName -DestinationPath 'web\downloads\ER-Maker.zip' -Force"
-if errorlevel 1 ( echo Nessun file da inserire in dist\. & pause & exit /b 1 )
-echo [FATTO] web\downloads\ER-Maker.zip
+set N=0
+for %%O in (Windows Linux macOS Android) do call :copyone %%O
+if %N%==0 ( echo Nessuno zip in dist\: esegui prima i build-zip-* & pause & exit /b 1 )
+echo [FATTO] %N zip su 4 copiati in web\downloads\
 pause
+exit /b 0
+
+:copyone
+if exist "dist\ER-Maker-%1.zip" (
+    copy /y "dist\ER-Maker-%1.zip" "web\downloads\" >nul
+    echo [OK]     web\downloads\ER-Maker-%1.zip
+    set /a N+=1
+) else (
+    echo [MANCA]  dist\ER-Maker-%1.zip
+)
+goto :eof
