@@ -6,8 +6,6 @@
 # Gli zip si scaricano dalla pagina dell'esecuzione, sezione "Artifacts":
 #   - "ER-Maker-tutti-gli-zip"  = i 4 zip insieme (+ la versione Mac nativa Apple Silicon)
 #   - un artifact per ogni sistema (utile se uno solo dei lavori e' fallito)
-#
-# Gli zip sono costruiti con gli stessi script che usi in locale (build-zip-*.bat / .sh).
 
 name: Build zip ER-Maker
 
@@ -25,15 +23,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - name: Crea ER-Maker-Windows.zip
         shell: cmd
         run: call build-zip-windows.bat < nul
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: ER-Maker-Windows
           path: dist/ER-Maker-Windows.zip
@@ -45,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -54,7 +52,7 @@ jobs:
         run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea ER-Maker-Linux.zip
         run: sh build-zip-linux.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: ER-Maker-Linux
           path: dist/ER-Maker-Linux.zip
@@ -70,14 +68,14 @@ jobs:
       matrix:
         include:
           # Intel: gira su tutti i Mac (sui Mac Apple Silicon tramite Rosetta) -> e' lo zip "ER-Maker-macOS.zip"
-          - runner: macos-15-intel
+          - runner: macos-13
             arch: Intel
           # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi
           - runner: macos-latest
             arch: AppleSilicon
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -87,7 +85,7 @@ jobs:
         run: sh build-zip-mac.sh
       - name: Nome con il tipo di Mac
         run: mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: ER-Maker-macOS-${{ matrix.arch }}
           path: dist/ER-Maker-macOS-${{ matrix.arch }}.zip
@@ -99,8 +97,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -113,7 +111,7 @@ jobs:
           "$SDKM" "platforms;android-34" "build-tools;34.0.0"
       - name: Crea ER-Maker-Android.zip
         run: sh build-zip-android.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: ER-Maker-Android
           path: dist/ER-Maker-Android.zip
@@ -126,9 +124,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write   # serve solo per allegare gli zip a una Release quando si crea un tag
+      contents: write   # Necessario per creare la Release e allegare i file
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v4
         with:
           path: zip
           merge-multiple: true
@@ -136,7 +134,7 @@ jobs:
         run: |
           mv zip/ER-Maker-macOS-Intel.zip zip/ER-Maker-macOS.zip
           ls -lh zip
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: ER-Maker-tutti-gli-zip
           path: zip/*.zip
