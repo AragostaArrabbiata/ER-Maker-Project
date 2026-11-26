@@ -79,7 +79,7 @@ jobs:
           # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi.
           # Etichetta FISSA (macos-15, arm64): "macos-latest" e' passato a macOS 26 a meta' 2026 e cambiava da solo
           # il sistema su cui si costruisce. Per provare macOS 26 metti "macos-26".
-          - runner: macos-15
+          - runner: macos-14
             arch: AppleSilicon
             java_arch: aarch64
             zip: ER-Maker-macOS-AppleSilicon.zip
