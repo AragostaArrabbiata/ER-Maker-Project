@@ -3,9 +3,13 @@
 # Come si usa:
 #   - a mano:   scheda "Actions" > "Build zip ER-Maker" > "Run workflow"
 #   - release:  crea un tag che inizia con "v" (es. v3.0.1): gli zip vengono anche allegati a una Release
-# Gli zip si scaricano dalla pagina dell'esecuzione, sezione "Artifacts":
-#   - "ER-Maker-tutti-gli-zip"  = i 4 zip insieme (+ la versione Mac nativa Apple Silicon)
-#   - un artifact per ogni sistema (utile se uno solo dei lavori e' fallito)
+# Gli zip si scaricano dalla pagina dell'esecuzione, sezione "Artifacts". Ogni artifact E' GIA' lo zip finito
+# (archive: false): scaricandolo non c'e' piu' uno zip dentro lo zip.
+#   - ER-Maker-Windows.zip
+#   - ER-Maker-Linux.zip
+#   - ER-Maker-macOS.zip               versione Intel (gira su tutti i Mac, su Apple Silicon con Rosetta)
+#   - ER-Maker-macOS-AppleSilicon.zip  versione nativa per Mac con chip M1 o successivi
+#   - ER-Maker-Android.zip
 #
 # Gli zip sono costruiti con gli stessi script che usi in locale (build-zip-*.bat / .sh).
 
@@ -33,12 +37,11 @@ jobs:
       - name: Crea ER-Maker-Windows.zip
         shell: cmd
         run: call build-zip-windows.bat < nul
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
-          name: ER-Maker-Windows
           path: dist/ER-Maker-Windows.zip
+          archive: false              # lo zip e' gia' pronto: niente zip dentro lo zip
           if-no-files-found: error
-          compression-level: 0
 
   linux:
     name: Linux
@@ -54,12 +57,11 @@ jobs:
         run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea ER-Maker-Linux.zip
         run: sh build-zip-linux.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
-          name: ER-Maker-Linux
           path: dist/ER-Maker-Linux.zip
+          archive: false
           if-no-files-found: error
-          compression-level: 0
 
   macos:
     name: macOS ${{ matrix.arch }}
@@ -72,27 +74,43 @@ jobs:
           # Intel: gira su tutti i Mac (sui Mac Apple Silicon tramite Rosetta) -> e' lo zip "ER-Maker-macOS.zip"
           - runner: macos-15-intel
             arch: Intel
-          # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi
-          - runner: macos-latest
+            java_arch: x64
+            zip: ER-Maker-macOS.zip
+          # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi.
+          # Etichetta FISSA (macos-15, arm64): "macos-latest" e' passato a macOS 26 a meta' 2026 e cambiava da solo
+          # il sistema su cui si costruisce. Per provare macOS 26 metti "macos-26".
+          - runner: macos-15
             arch: AppleSilicon
+            java_arch: aarch64
+            zip: ER-Maker-macOS-AppleSilicon.zip
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
+          architecture: ${{ matrix.java_arch }}
+      - name: "Diagnostica (versioni usate, utile se la build fallisce)"
+        run: |
+          echo "Processore del runner: $(uname -m)   macOS: $(sw_vers -productVersion)"
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          file "$JAVA_HOME/bin/java" || true
       - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
         run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
-      - name: Crea ER-Maker-macOS.zip
+      - name: Crea lo zip macOS
         run: sh build-zip-mac.sh
       - name: Nome con il tipo di Mac
-        run: mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v6
+        run: |
+          if [ "${{ matrix.zip }}" != "ER-Maker-macOS.zip" ]; then
+            mv dist/ER-Maker-macOS.zip "dist/${{ matrix.zip }}"
+          fi
+          ls -lh dist
+      - uses: actions/upload-artifact@v7
         with:
-          name: ER-Maker-macOS-${{ matrix.arch }}
-          path: dist/ER-Maker-macOS-${{ matrix.arch }}.zip
+          path: dist/${{ matrix.zip }}
+          archive: false
           if-no-files-found: error
-          compression-level: 0
 
   android:
     name: Android
@@ -113,37 +131,32 @@ jobs:
           "$SDKM" "platforms;android-34" "build-tools;34.0.0"
       - name: Crea ER-Maker-Android.zip
         run: sh build-zip-android.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
-          name: ER-Maker-Android
           path: dist/ER-Maker-Android.zip
+          archive: false
           if-no-files-found: error
-          compression-level: 0
 
-  raccolta:
-    name: Raccolta dei 4 zip
+  release:
+    name: Allega gli zip alla Release
+    # parte solo quando crei un tag "v..." (negli avvii a mano gli zip sono gia' negli Artifacts qui sopra)
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [windows, linux, macos, android]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write   # serve solo per allegare gli zip a una Release quando si crea un tag
+      contents: write   # serve solo per creare la Release
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: zip
           merge-multiple: true
-      - name: Nomi finali (macOS = versione Intel, funziona su tutti i Mac)
-        run: |
-          mv zip/ER-Maker-macOS-Intel.zip zip/ER-Maker-macOS.zip
-          ls -lh zip
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ER-Maker-tutti-gli-zip
-          path: zip/*.zip
-          if-no-files-found: error
-          compression-level: 0
-      - name: Allega gli zip alla Release (solo sui tag)
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Elenco degli zip
+        run: ls -lhR zip
+      - name: Crea la Release con gli zip
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" zip/*.zip --repo "$GITHUB_REPOSITORY" --title "ER-Maker $GITHUB_REF_NAME" --generate-notes
+        run: |
+          FILES=$(find zip -type f -name '*.zip')
+          [ -n "$FILES" ] || { echo "Nessuno zip trovato"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" $FILES --repo "$GITHUB_REPOSITORY" --title "ER-Maker $GITHUB_REF_NAME" --generate-notes

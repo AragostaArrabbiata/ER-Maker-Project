@@ -65,6 +65,12 @@ title Disinstalla ER-Maker
 cd /d "%TEMP%"
 call :checkdir "%APPDIR%" || goto bad
 
+rem cartella che contiene quella del programma (es. "ER-Maker-Windows" creata da "Estrai tutto"): si toglie solo se resta vuota
+set "PARENT="
+set "PLEAF="
+for %%I in ("%APPDIR%\..") do set "PARENT=%%~fI"
+for %%I in ("%PARENT%") do set "PLEAF=%%~nxI"
+
 set "DOCS1=%USERPROFILE%\Documents\ER-Maker"
 set "DOCS2="
 for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('MyDocuments')" 2^>nul`) do set "DOCS2=%%D\ER-Maker"
@@ -107,6 +113,7 @@ goto retry
 
 :appgone
 echo   eliminato: %APPDIR%
+call :delparent
 echo.
 echo Disinstallazione completata.
 goto finish
@@ -133,6 +140,14 @@ echo.
 if not "%YES%"=="1" pause
 rem la copia temporanea si elimina da sola
 (goto) 2>nul & del "%~f0"
+
+:delparent
+if "%PLEAF%"=="" goto :eof
+if /i not "%PLEAF:~0,8%"=="ER-Maker" goto :eof
+if not exist "%PARENT%" goto :eof
+rmdir "%PARENT%" 2>nul
+if not exist "%PARENT%" echo   eliminato: %PARENT%
+goto :eof
 
 :deldir
 if not exist "%~1" goto :eof
