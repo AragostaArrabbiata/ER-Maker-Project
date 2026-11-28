@@ -9,12 +9,14 @@ rem    - Documenti\ER-Maker            progetti ed esportazioni (NON recuperabil
 rem  Senza conferma:  Disinstalla-ER-Maker.bat /yes
 rem ===========================================================================
 
-if /i "%~1"=="--run" goto run
+if defined ERM_FASE2 goto run
 
 rem ---- fase 1: controlli e passaggio a una copia temporanea ------------------
-rem (un .bat non puo' cancellare la cartella in cui sta girando: si rilancia da %TEMP%)
-set "APPDIR=%~dp0"
-if "%APPDIR:~-1%"=="\" set "APPDIR=%APPDIR:~0,-1%"
+rem Un .bat non puo' cancellare la cartella in cui sta girando: si rilancia da una copia in TEMP.
+rem La cartella e il si arrivano alla copia con variabili d'ambiente: il comando start con piu' argomenti
+rem tra virgolette sbaglia il nome del file e dava l'errore sulla sintassi del nome del file.
+set "APPDIR="
+for %%I in ("%~dp0.") do set "APPDIR=%%~fI"
 set "YES=0"
 if /i "%~1"=="/yes" set "YES=1"
 if /i "%~1"=="-y" set "YES=1"
@@ -22,10 +24,18 @@ if /i "%~1"=="--yes" set "YES=1"
 
 call :checkdir "%APPDIR%" || goto notfound
 
-set "TMPBAT=%TEMP%\ER-Maker-disinstalla-%RANDOM%%RANDOM%.bat"
+rem cartella temporanea in forma corta 8.3: senza spazi o simboli anche se il nome utente li ha
+set "TMPDIR=%TEMP%"
+for %%I in ("%TEMP%") do set "TMPDIR=%%~sI"
+set "TMPBAT=%TMPDIR%\ER-Maker-disinstalla-%RANDOM%%RANDOM%.bat"
 copy /y "%~f0" "%TMPBAT%" >nul 2>nul
 if not exist "%TMPBAT%" goto notfound2
-start "Disinstalla ER-Maker" /d "%TEMP%" "%TMPBAT%" --run "%APPDIR%" %YES%
+
+set "ERM_FASE2=1"
+set "ERM_APPDIR=%APPDIR%"
+set "ERM_YES=%YES%"
+cd /d "%TMPDIR%"
+start "Disinstalla ER-Maker" "%TMPBAT%"
 exit /b 0
 
 :notfound
@@ -59,11 +69,16 @@ exit /b 0
 
 rem ---- fase 2: siamo la copia temporanea in %TEMP% ----------------------------
 :run
-set "APPDIR=%~2"
-set "YES=%~3"
+set "APPDIR=%ERM_APPDIR%"
+set "YES=%ERM_YES%"
 title Disinstalla ER-Maker
 cd /d "%TEMP%"
 call :checkdir "%APPDIR%" || goto bad
+
+set "PARENT="
+set "PLEAF="
+for %%I in ("%APPDIR%\..") do set "PARENT=%%~fI"
+for %%I in ("%PARENT%") do set "PLEAF=%%~nxI"
 
 set "DOCS1=%USERPROFILE%\Documents\ER-Maker"
 set "DOCS2="
@@ -82,8 +97,12 @@ if not "%DOCS2%"=="" echo   - progetti:      %DOCS2%   (NON recuperabili)
 echo.
 
 if "%YES%"=="1" goto go
-choice /c SYN /n /m "Vuoi continuare? [S = si', N = no] "
-if errorlevel 3 goto cancel
+set "ANS=N"
+set /p "ANS=Vuoi continuare? [S/N, invio = N] "
+set "ANS=%ANS:~0,1%"
+if /i "%ANS%"=="S" goto go
+if /i "%ANS%"=="Y" goto go
+goto cancel
 
 :go
 echo.
@@ -107,6 +126,7 @@ goto retry
 
 :appgone
 echo   eliminato: %APPDIR%
+call :delparent
 echo.
 echo Disinstallazione completata.
 goto finish
@@ -133,6 +153,14 @@ echo.
 if not "%YES%"=="1" pause
 rem la copia temporanea si elimina da sola
 (goto) 2>nul & del "%~f0"
+
+:delparent
+if "%PLEAF%"=="" goto :eof
+if /i not "%PLEAF:~0,8%"=="ER-Maker" goto :eof
+if not exist "%PARENT%" goto :eof
+rmdir "%PARENT%" 2>nul
+if not exist "%PARENT%" echo   eliminato: %PARENT%
+goto :eof
 
 :deldir
 if not exist "%~1" goto :eof
