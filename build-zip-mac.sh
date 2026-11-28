@@ -30,9 +30,19 @@ echo; echo "[3/4] Compilo l'applicazione e creo ER-Maker.app (la prima volta sca
 APP="build/jpackage/ER-Maker.app"
 [ -d "$APP" ] || { echo "[ERRORE] $APP non e' stato creato."; exit 1; }
 
+echo; echo "[3b/4] Firma ad-hoc dell'app (obbligatoria sui Mac Apple Silicon: senza firma macOS la termina)..."
+# La firma "ad-hoc" e' gratuita (non serve un account Apple Developer): non toglie l'avviso di Gatekeeper al primo
+# avvio, ma fa si' che il codice arm64 venga eseguito. Si firma dopo aver tolto gli attributi estesi.
+xattr -cr "$APP" 2>/dev/null || true
+if codesign --force --deep --sign - "$APP" && codesign --verify --deep --strict "$APP"; then
+    echo "[OK] Firma ad-hoc verificata."
+else
+    echo "[AVVISO] Firma ad-hoc non riuscita: su Apple Silicon l'app potrebbe non avviarsi."
+fi
+
 echo; echo "[4/4] Creo lo zip..."
 mkdir -p dist
 sh packaging/make-zip.sh macos "$APP" dist/ER-Maker-macOS.zip || exit 1
 echo; echo "[FATTO] dist/ER-Maker-macOS.zip  (costruito per processori $(uname -m))"
 echo "Dentro c'e' la cartella ER-Maker con ER-Maker.app e 'Disinstalla ER-Maker.command'."
-echo "Primo avvio: l'app non e' firmata da Apple -> clic destro > Apri > Apri."
+echo "Primo avvio: l'app non e' notarizzata da Apple (vedi LEGGIMI.txt dentro lo zip)."

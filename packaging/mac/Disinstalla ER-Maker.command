@@ -53,7 +53,14 @@ for p in "${APPS[@]}" "${DATA[@]}"; do
     esac
 done
 # per ultima la cartella dello zip (questo script ne fa parte)
-if [ -n "$FOLDER" ]; then rm -rf -- "$FOLDER" && echo "  eliminato: $FOLDER"; fi
+if [ -n "$FOLDER" ]; then
+    PARENT="$(dirname "$FOLDER")"
+    rm -rf -- "$FOLDER" && echo "  eliminato: $FOLDER"
+    # cartella contenitore (es. ER-Maker-macOS creata dall'estrazione dello zip): si toglie solo se resta vuota
+    case "$(basename "$PARENT")" in
+        ER-Maker*) rmdir "$PARENT" 2>/dev/null && echo "  eliminato: $PARENT" ;;
+    esac
+fi
 echo
 echo "Disinstallazione completata. Puoi chiudere questa finestra."
 exit 0
