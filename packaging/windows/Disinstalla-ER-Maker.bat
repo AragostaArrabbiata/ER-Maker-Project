@@ -75,7 +75,6 @@ title Disinstalla ER-Maker
 cd /d "%TEMP%"
 call :checkdir "%APPDIR%" || goto bad
 
-rem cartella che contiene quella del programma, es. ER-Maker-Windows creata da Estrai tutto: si toglie solo se resta vuota
 set "PARENT="
 set "PLEAF="
 for %%I in ("%APPDIR%\..") do set "PARENT=%%~fI"
