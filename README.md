@@ -51,10 +51,8 @@ Windows, Linux e macOS vanno costruiti **ciascuno sul proprio sistema** (il runt
 Intel e Apple Silicon richiedono due Mac diversi). Poi `make-downloads.bat/.sh` copia gli zip in `web/downloads/` per il sito.
 
 **Senza avere Linux, Mac o l'Android SDK**: il workflow `.github/workflows/build-zips.yml` costruisce gli zip su GitHub (macchine Windows,
-Linux, macOS Intel e Apple Silicon, Android). Lo avvii da *Actions → Build zip ER-Maker → Run workflow* e, nella pagina dell'esecuzione, scarichi gli artifact:
-ognuno **è già lo zip finito** (`ER-Maker-Windows.zip`, `-Linux.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Android.zip`),
-senza uno zip dentro lo zip (`archive: false` di `upload-artifact` v7). Se crei un tag `v…` (es. `v3.0.1`) gli zip vengono allegati anche a una Release.
-La build Apple Silicon usa l'etichetta fissa `macos-15` (arm64) e l'app viene firmata "ad-hoc" (necessario sui chip M1+). Lo zip `ER-Maker-macOS.zip`
+Linux, macOS Intel e Apple Silicon, Android). Lo avvii da *Actions → Build zip ER-Maker → Run workflow* e scarichi l'artifact
+`ER-Maker-tutti-gli-zip`; se crei un tag `v…` (es. `v3.0.1`) gli zip vengono allegati anche a una Release. Lo zip `ER-Maker-macOS.zip`
 e' la versione Intel (gira su tutti i Mac, su quelli Apple Silicon con Rosetta); la versione nativa e' `ER-Maker-macOS-AppleSilicon.zip`.
 
 **Disinstallazione** (doppio click sul file dentro la cartella `ER-Maker`): mostra cosa verra' eliminato, chiede **una** conferma
@@ -265,13 +263,11 @@ rinomina, attributi/variabili/metodi, trascinamento, zoom con rotella o pizzico 
 browser, apri/salva `.erm` compatibile con l'app desktop, export SVG/PNG). Non ha: temi scuri del disegno, import/export XML e JPG,
 ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`.
 Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e funziona offline. Il pulsante **Scarica app** propone i 4 zip
-(`web/downloads/ER-Maker-Windows.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Linux.zip`, `-Android.zip`), mettendo per primo il sistema rilevato:
+(`web/downloads/ER-Maker-Windows.zip`, `-macOS.zip`, `-Linux.zip`, `-Android.zip`), mettendo per primo il sistema rilevato:
 i file si creano con i `build-zip-*` (vedi sezione 1) e si copiano nel sito con `make-downloads.bat/.sh`.
 
 **Android (.apk)** — `build-apk.bat` / `./build-apk.sh` creano `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
-`web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). L'interfaccia è la
-stessa dell'app desktop (barra in alto, barra laterale, pannello proprietà, tema chiaro/scuro); le Impostazioni contengono solo
-**lingua** e **tema chiaro/scuro**. Servono JDK 17+,
+`web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). Servono JDK 17+,
 Android SDK (piattaforma 34 + build-tools) e internet. L'apk è firmato con la chiave di debug: va bene per installarlo a mano
 (consenti "app sconosciute"); per il Play Store serve una build *release* firmata con la tua chiave. Senza Android SDK:
 pubblica `web/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.

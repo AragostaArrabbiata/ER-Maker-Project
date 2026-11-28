@@ -18,8 +18,6 @@ mkdir -p "$D"
 
 # i .bat vanno sempre con fine riga Windows (CRLF), qualunque sia il sistema che crea lo zip
 crlf() { sed 's/\r$//; s/$/\r/' "$1" > "$2"; }
-# gli script .sh / .command vanno sempre con fine riga Unix (LF): con CRLF dicono "bad interpreter" e non partono
-lf() { sed 's/\r$//' "$1" > "$2"; }
 
 case "$OS" in
     windows)
@@ -30,16 +28,16 @@ case "$OS" in
     linux)
         [ -f "$SRC/bin/ER-Maker" ] || { echo "Immagine Linux non valida (manca bin/ER-Maker): $SRC" >&2; exit 1; }
         cp -R "$SRC/." "$D/"
-        lf "$HERE/linux/Disinstalla-ER-Maker.sh" "$D/Disinstalla-ER-Maker.sh"
-        lf "$HERE/linux/LEGGIMI.txt" "$D/LEGGIMI.txt"
+        cp "$HERE/linux/Disinstalla-ER-Maker.sh" "$D/Disinstalla-ER-Maker.sh"
+        cp "$HERE/linux/LEGGIMI.txt" "$D/LEGGIMI.txt"
         [ "$(uname -s)" = Linux ] && printf '\nCostruito per processori: %s\n' "$(uname -m)" >> "$D/LEGGIMI.txt"
         chmod +x "$D/Disinstalla-ER-Maker.sh" "$D/bin/ER-Maker"
         [ -d "$D/lib/runtime/bin" ] && chmod +x "$D"/lib/runtime/bin/* 2>/dev/null || true ;;
     macos)
         [ -d "$SRC/Contents" ] || { echo "ER-Maker.app non valida: $SRC" >&2; exit 1; }
         cp -R "$SRC" "$D/ER-Maker.app"
-        lf "$HERE/mac/Disinstalla ER-Maker.command" "$D/Disinstalla ER-Maker.command"
-        lf "$HERE/mac/LEGGIMI.txt" "$D/LEGGIMI.txt"
+        cp "$HERE/mac/Disinstalla ER-Maker.command" "$D/Disinstalla ER-Maker.command"
+        cp "$HERE/mac/LEGGIMI.txt" "$D/LEGGIMI.txt"
         [ "$(uname -s)" = Darwin ] && printf '\nCostruito per processori: %s\n' "$(uname -m)" >> "$D/LEGGIMI.txt"
         chmod +x "$D/Disinstalla ER-Maker.command" ;;
     android)

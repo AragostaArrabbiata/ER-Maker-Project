@@ -155,6 +155,20 @@ public final class MainView {
 
     // ====================================================================== header
     private Node buildHeader() {
+        Label logoIcon = UiKit.icon(Icons.PROJECT, 18, "c-white");
+        StackPane logo = new StackPane(logoIcon);
+        logo.getStyleClass().add("logo-box");
+
+        Label name = UiKit.text("ER-Maker", "text-14", "f700", "c-title");
+        Label badge = UiKit.text("v3.0", "text-10", "badge");
+        HBox nameRow = new HBox(6, name, badge);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
+        Label sub = UiKit.text(I18n.bind("header.subtitle"), "text-10", "c-muted");
+        VBox titles = new VBox(0, nameRow, sub);
+        titles.setAlignment(Pos.CENTER_LEFT);
+        HBox left = new HBox(12, logo, titles);
+        left.setAlignment(Pos.CENTER_LEFT);
+
         // --- file
         Button fileBtn = UiKit.button(UiKit.row(6, UiKit.icon(Icons.FOLDER_OPEN, 13, "c-text2"),
                 UiKit.text(I18n.bind("header.file"), "text-13", "f500", "c-text2"),
@@ -184,10 +198,10 @@ public final class MainView {
         UiKit.tip(moon, "header.theme.tip");
         moon.setOnAction(e -> applyTheme(!settings.isDark()));
 
-        HBox left = new HBox(8, fileBtn, saveBtn, sep(), undo, redo, sep(), clear, export, panelBtn, moon);
-        left.setAlignment(Pos.CENTER_LEFT);
+        HBox right = new HBox(8, fileBtn, saveBtn, sep(), undo, redo, sep(), clear, export, panelBtn, moon, gear);
+        right.setAlignment(Pos.CENTER_RIGHT);
 
-        HBox header = new HBox(left, UiKit.spacer(), gear);
+        HBox header = new HBox(left, UiKit.spacer(), right);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("header");
         header.setMinHeight(56);
@@ -355,7 +369,7 @@ public final class MainView {
 
     private void updateTitle() {
         Path f = model.getFile();
-        String base = "ER-Maker";
+        String base = "ER-Maker v3.0";
         if (f == null) {
             stage.setTitle(base + (model.isDirty() ? " *" : ""));
         } else {

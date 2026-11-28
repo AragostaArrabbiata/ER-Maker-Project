@@ -100,12 +100,7 @@ echo "$DOCS_LIST" | while IFS= read -r d; do safe_rm "$d"; done
 
 # per ultima la cartella del programma (questo script ne fa parte)
 cd / || true
-PARENT=$(dirname "$APPDIR")
 rm -rf -- "$APPDIR" && echo "  eliminato: $APPDIR"
-# cartella contenitore (es. ER-Maker-Linux creata dal gestore di archivi): si toglie solo se resta vuota
-case "$(basename "$PARENT")" in
-    ER-Maker*|er-maker*) rmdir "$PARENT" 2>/dev/null && echo "  eliminato: $PARENT" ;;
-esac
 echo
 echo "Disinstallazione completata."
 pause_end
