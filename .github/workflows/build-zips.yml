@@ -11,7 +11,7 @@
 #   - ER-Maker-macOS-AppleSilicon.zip  versione nativa per Mac con chip M1 o successivi
 #   - ER-Maker-Android.zip
 #
-# Gli zip sono costruiti con gli stessi script che usi in locale (build-zip-*.bat / .sh).
+# Gli zip sono costruiti con gli script presenti nella cartella scripts/
 
 name: Build zip ER-Maker
 
@@ -36,11 +36,11 @@ jobs:
           java-version: '21'
       - name: Crea ER-Maker-Windows.zip
         shell: cmd
-        run: call build-zip-windows.bat < nul
+        run: call scripts\build-zip-windows.bat < nul
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Windows.zip
-          archive: false              # lo zip e' gia' pronto: niente zip dentro lo zip
+          archive: false
           if-no-files-found: error
 
   linux:
@@ -54,9 +54,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
-        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+        run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea ER-Maker-Linux.zip
-        run: sh build-zip-linux.sh
+        run: sh scripts/build-zip-linux.sh
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Linux.zip
@@ -71,14 +71,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Intel: gira su tutti i Mac (sui Mac Apple Silicon tramite Rosetta) -> e' lo zip "ER-Maker-macOS.zip"
           - runner: macos-15-intel
             arch: Intel
             java_arch: x64
             zip: ER-Maker-macOS.zip
-          # Apple Silicon: versione nativa, solo per Mac con chip M1 o successivi.
-          # Etichetta FISSA (macos-15, arm64): "macos-latest" e' passato a macOS 26 a meta' 2026 e cambiava da solo
-          # il sistema su cui si costruisce. Per provare macOS 26 metti "macos-26".
           - runner: macos-15
             arch: AppleSilicon
             java_arch: aarch64
@@ -97,9 +93,9 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME"
           file "$JAVA_HOME/bin/java" || true
       - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
-        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+        run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea lo zip macOS
-        run: sh build-zip-mac.sh
+        run: sh scripts/build-zip-mac.sh
       - name: Nome con il tipo di Mac
         run: |
           if [ "${{ matrix.zip }}" != "ER-Maker-macOS.zip" ]; then
@@ -123,14 +119,14 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
-        run: find . -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+        run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Prepara l'Android SDK (gia' presente sulla macchina)
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0"
       - name: Crea ER-Maker-Android.zip
-        run: sh build-zip-android.sh
+        run: sh scripts/build-zip-android.sh
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Android.zip
@@ -139,13 +135,12 @@ jobs:
 
   release:
     name: Allega gli zip alla Release
-    # parte solo quando crei un tag "v..." (negli avvii a mano gli zip sono gia' negli Artifacts qui sopra)
     if: startsWith(github.ref, 'refs/tags/')
     needs: [windows, linux, macos, android]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write   # serve solo per creare la Release
+      contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
