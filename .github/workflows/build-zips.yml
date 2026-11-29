@@ -1,5 +1,5 @@
 # ER-Maker - costruisce gli zip da distribuire (Windows, Linux, macOS, Android) su GitHub.
-#
+#1
 # Come si usa:
 #   - a mano:   scheda "Actions" > "Build zip ER-Maker" > "Run workflow"
 #   - release:  crea un tag che inizia con "v" (es. v3.0.1): gli zip vengono anche allegati a una Release
