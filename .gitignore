@@ -6,3 +6,12 @@ dist/
 .idea/
 *.iml
 out/
+# chiavi di firma e file locali
+*.jks
+*.keystore
+local.properties
+selftest.txt
+# gli zip stanno nelle GitHub Releases, non piu' nel sito
+web/downloads/
+# copia generata da Gradle (task syncWeb) a ogni build: la fonte e' web/index.html
+android/app/src/main/assets/index.html

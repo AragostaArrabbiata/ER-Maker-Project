@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
-cd /d "%~dp0"
+rem gli script stanno in scripts\: si lavora dalla cartella principale del progetto (dove ci sono tools\, packaging\, build\, dist\)
+cd /d "%~dp0.."
 title ER-Maker - Creazione zip Windows
 echo ==============================================
 echo   ER-Maker - Creazione dist\ER-Maker-Windows.zip

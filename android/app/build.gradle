@@ -2,6 +2,34 @@ plugins {
     id 'com.android.application'
 }
 
+// ---------------------------------------------------------------------------
+// VERSIONE: viene dal tag della Release (v3.0.1), come per l'app desktop.
+//   versionName = 3.0.1
+//   versionCode = major*1.000.000 + minor*1.000 + patch  ->  3.0.1 = 3000001   (deve SEMPRE crescere, altrimenti
+//   Android rifiuta l'aggiornamento). Il workflow passa il tag con ERM_VERSION; in locale vale gradle.properties della radice.
+// ---------------------------------------------------------------------------
+def rootProps = new Properties()
+def rootPropsFile = file("${rootDir}/../gradle.properties")
+if (rootPropsFile.exists()) rootPropsFile.withInputStream { rootProps.load(it) }
+
+def rawVersion = (System.getenv('ERM_VERSION') ?: rootProps.getProperty('appVersion') ?: '3.0.0').toString().trim().replaceFirst('^[vV]', '')
+def vm = java.util.regex.Pattern.compile('^(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?').matcher(rawVersion)
+if (!vm.find()) throw new GradleException("Versione non valida: '${rawVersion}' (atteso 3.0.1 oppure v3.0.1)")
+def vMajor = vm.group(1) as int
+def vMinor = (vm.group(2) ?: '0') as int
+def vPatch = (vm.group(3) ?: '0') as int
+if (vMinor > 999 || vPatch > 999) throw new GradleException('minor e patch devono essere minori di 1000 (calcolo del versionCode)')
+def computedVersionCode = vMajor * 1000000 + vMinor * 1000 + vPatch
+def githubRepo = (System.getenv('ERM_REPO') ?: rootProps.getProperty('githubRepo') ?: 'AragostaArrabbiata/ER-Maker').toString().trim()
+
+// ---------------------------------------------------------------------------
+// FIRMA: Android aggiorna un'app SOLO se il nuovo .apk e' firmato con la STESSA chiave di quello installato.
+// Il workflow riceve la chiave dai Secrets del repository (vedi docs/AGGIORNAMENTI.md) e la passa con queste variabili.
+// Senza variabili (build in locale) si usa la chiave di debug: va bene per provare, ma quell'.apk non e' aggiornabile
+// con quello costruito da GitHub.
+// ---------------------------------------------------------------------------
+def releaseKeystore = System.getenv('ERM_KEYSTORE_FILE')
+
 android {
     namespace 'com.ermaker.mobile'
     compileSdk 34
@@ -10,16 +38,42 @@ android {
         applicationId 'com.ermaker.mobile'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName '3.0.0'
+        versionCode computedVersionCode
+        versionName rawVersion
+        buildConfigField 'String', 'GITHUB_REPO', "\"${githubRepo}\""
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ERM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ERM_KEY_ALIAS')
+                keyPassword System.getenv('ERM_KEY_PASSWORD') ?: System.getenv('ERM_KEYSTORE_PASSWORD')
+            }
+        }
     }
     buildTypes {
-        release { minifyEnabled false }
+        release {
+            minifyEnabled false
+            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    lint {
+        checkReleaseBuilds false      // non far fallire la build di una release per avvisi di lint
+        abortOnError false
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // FileProvider: serve per passare l'.apk scaricato all'installer di Android
+    implementation 'androidx.core:core:1.13.1'
 }
 
 // L'app Android e' la versione web racchiusa in una WebView: la pagina viene copiata da ../web a ogni build,

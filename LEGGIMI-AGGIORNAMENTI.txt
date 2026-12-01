@@ -1,0 +1,17 @@
+COME USARE QUESTO PACCHETTO
+===========================
+Contiene SOLO i file nuovi o modificati. Estrai lo zip dentro la cartella che CONTIENE ER-Maker-Project
+(rispondi "Si' a tutto" alla richiesta di sovrascrivere), poi nel progetto:
+
+1) Fine riga e file che non devono stare nel repository (una volta sola):
+     git add --renormalize .
+     git rm --cached android/local.properties android/app/src/main/assets/index.html
+     git rm -r --cached web/downloads          (gli zip ora stanno nelle GitHub Releases; poi puoi cancellare la cartella)
+
+2) Chiave di firma Android e Secrets su GitHub (una volta sola):  docs/AGGIORNAMENTI.md, sezione "Configurazione".
+
+3) Prova in locale:   run-tests.bat   (deve finire con "Tutti i test sono passati")
+
+4) Pubblica:   git tag v3.0.1   e   git push origin v3.0.1
+
+Tutta la documentazione e' in docs/AGGIORNAMENTI.md.

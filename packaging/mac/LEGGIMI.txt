@@ -25,3 +25,9 @@ DISINSTALLAZIONE
     - la cartella intera di ER-Maker (e ER-Maker.app se l'hai copiata in Applicazioni)
     - ~/Library/Application Support/ER-Maker
     - ~/Documents/ER-Maker   (progetti ed esportazioni: NON si recuperano!)
+
+AGGIORNAMENTI
+ER-Maker controlla da solo se esiste una versione piu' nuova (GitHub Releases) e propone "Aggiorna ora":
+scarica, installa e si riapre da solo. Perche' funzioni, trascina ER-Maker.app nella cartella Applicazioni e aprilo da li
+(se macOS lo avvia da una copia temporanea non puo' sostituirsi: in quel caso ti manda alla pagina di download).
+I tuoi progetti e le impostazioni non vengono toccati. Si puo' disattivare in Impostazioni > Aggiornamenti.

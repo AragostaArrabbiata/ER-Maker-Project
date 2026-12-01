@@ -1,19 +1,34 @@
-# ER-Maker - costruisce gli zip da distribuire (Windows, Linux, macOS, Android) su GitHub.
+# ER-Maker - costruisce gli zip, li pubblica nelle GitHub Releases e (opzionale) aggiorna il sito web.
 #
-# Come si usa:
-#   - a mano:   scheda "Actions" > "Build zip ER-Maker" > "Run workflow"
-#   - release:  crea un tag che inizia con "v" (es. v3.0.1): gli zip vengono anche allegati a una Release
-# Gli zip si scaricano dalla pagina dell'esecuzione, sezione "Artifacts". Ogni artifact E' GIA' lo zip finito
-# (archive: false): scaricandolo non c'e' piu' uno zip dentro lo zip.
-#   - ER-Maker-Windows.zip
-#   - ER-Maker-Linux.zip
-#   - ER-Maker-macOS.zip               versione Intel (gira su tutti i Mac, su Apple Silicon con Rosetta)
-#   - ER-Maker-macOS-AppleSilicon.zip  versione nativa per Mac con chip M1 o successivi
-#   - ER-Maker-Android.zip
+# COME SI USA
+#   Release:  crea un tag con il numero di versione e mandalo su GitHub:
+#                 git tag v3.0.1
+#                 git push origin v3.0.1
+#             Il workflow costruisce tutto con QUELLA versione e crea la Release (ogni tag "v3.0.1-beta.1" con un
+#             suffisso diventa una pre-release: le app NON la propongono come aggiornamento).
+#   Prova:    scheda "Actions" > "Build e Release ER-Maker" > "Run workflow": costruisce gli zip ma non pubblica nulla.
 #
-# Gli zip sono costruiti con gli script presenti nella cartella scripts/
+# FILE PUBBLICATI NELLA RELEASE (i nomi sono usati dagli aggiornamenti automatici: non cambiarli)
+#   ER-Maker-Windows.zip             \
+#   ER-Maker-Linux.zip                |  scaricati dall'app desktop quando clicchi "Aggiorna ora"
+#   ER-Maker-macOS.zip  (Intel)       |
+#   ER-Maker-macOS-AppleSilicon.zip  /
+#   ER-Maker-Android.apk             <- scaricato dall'app Android quando tocchi "Aggiorna ora"
+#   ER-Maker-Android.zip             apk + istruzioni, per chi scarica a mano
+#   SHA256SUMS.txt                   impronte dei file: le app le controllano prima di installare
+#
+# NOTE DELLA RELEASE (le mostra l'app nella finestra "Aggiornamento disponibile")
+#   Se esiste il file release-notes/v3.0.1.md viene usato come testo della Release; altrimenti GitHub genera
+#   l'elenco delle modifiche da solo.
+#
+# SERVE UNA VOLTA SOLA (vedi docs/AGGIORNAMENTI.md)
+#   - Secrets del repository per firmare l'app Android: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#     ANDROID_KEY_ALIAS (e, se diversa, ANDROID_KEY_PASSWORD). Senza, la release Android viene fermata.
+#   - (facoltativo) sito web su GitHub Pages: Settings > Pages > Source = "GitHub Actions" e variabile DEPLOY_WEB = true.
+#
+# Gli zip sono costruiti con gli script presenti nella cartella scripts/.
 
-name: Build zip ER-Maker
+name: Build e Release ER-Maker
 
 on:
   workflow_dispatch:
@@ -23,11 +38,61 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ERM_REPO: ${{ github.repository }}      # repository da cui le app cercano gli aggiornamenti
+
 jobs:
+  # ------------------------------------------------------------------ versione
+  prepare:
+    name: Versione
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      is_tag: ${{ steps.v.outputs.is_tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Ricava la versione dal tag
+        id: v
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            # vMAJOR.MINOR.PATCH, con eventuale suffisso (-beta.1). minor e patch a 3 cifre al massimo (calcolo del versionCode Android)
+            if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-[0-9A-Za-z.-]+)?$'; then
+              echo "::error::Il tag '$TAG' non ha il formato vMAJOR.MINOR.PATCH (esempi: v3.0.1, v3.1.0-beta.1)"
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+            IS_TAG=true
+          else
+            TAG=""
+            VERSION="$(grep -E '^appVersion=' gradle.properties | head -1 | cut -d= -f2 | tr -d '\r ')"
+            IS_TAG=false
+          fi
+          case "$VERSION" in *-*) PRE=true ;; *) PRE=false ;; esac
+          echo "Versione: $VERSION   (tag: ${TAG:-nessuno}, pre-release: $PRE)"
+          {
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "is_tag=$IS_TAG"
+            echo "prerelease=$PRE"
+          } >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ Windows
   windows:
     name: Windows
+    needs: prepare
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v6
@@ -37,16 +102,29 @@ jobs:
       - name: Crea ER-Maker-Windows.zip
         shell: cmd
         run: call scripts\build-zip-windows.bat < nul
+      - name: Prova versione e collegamento a GitHub dell'app impacchettata
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD 'selftest.txt'
+          Start-Process -FilePath (Join-Path $PWD 'build\jpackage\ER-Maker\ER-Maker.exe') -ArgumentList '--update-selftest', "`"$out`"" -Wait
+          if (-not (Test-Path $out)) { throw 'L app non ha scritto il risultato della prova (--update-selftest)' }
+          Get-Content $out
+          if (-not (Select-String -Path $out -Pattern ('^version=' + [regex]::Escape($env:ERM_VERSION) + '$') -Quiet)) { throw "L app non riporta la versione $env:ERM_VERSION (build.gradle)" }
+          if (-not (Select-String -Path $out -Pattern '^RESULT=OK' -Quiet)) { throw 'L app impacchettata non riesce a collegarsi a GitHub (HTTPS): controlla jdk.crypto.ec in build.gradle' }
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Windows.zip
           archive: false
           if-no-files-found: error
 
+  # ------------------------------------------------------------------ Linux
   linux:
     name: Linux
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v6
@@ -57,16 +135,22 @@ jobs:
         run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea ER-Maker-Linux.zip
         run: sh scripts/build-zip-linux.sh
+      - name: Prova versione e collegamento a GitHub dell'app impacchettata
+        run: sh scripts/update-selftest.sh build/jpackage/ER-Maker/bin/ER-Maker "$ERM_VERSION"
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Linux.zip
           archive: false
           if-no-files-found: error
 
+  # ------------------------------------------------------------------ macOS
   macos:
     name: macOS ${{ matrix.arch }}
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +180,8 @@ jobs:
         run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
       - name: Crea lo zip macOS
         run: sh scripts/build-zip-mac.sh
+      - name: Prova versione e collegamento a GitHub dell'app impacchettata
+        run: sh scripts/update-selftest.sh build/jpackage/ER-Maker.app/Contents/MacOS/ER-Maker "$ERM_VERSION"
       - name: Nome con il tipo di Mac
         run: |
           if [ "${{ matrix.zip }}" != "ER-Maker-macOS.zip" ]; then
@@ -108,10 +194,14 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # ------------------------------------------------------------------ Android
   android:
     name: Android
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v6
@@ -125,33 +215,118 @@ jobs:
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0"
-      - name: Crea ER-Maker-Android.zip
+      - name: Chiave di firma dell'app (Secrets del repository)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/erm-release.jks"
+            echo "ERM_KEYSTORE_FILE=$RUNNER_TEMP/erm-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 non impostato: l'apk sara' firmato con la chiave di debug e NON si aggiornera' con le altre versioni."
+          fi
+      - name: Crea ER-Maker-Android.zip e ER-Maker-Android.apk
+        env:
+          ERM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ERM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ERM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ERM_REQUIRE_RELEASE_SIGNING: ${{ needs.prepare.outputs.is_tag }}     # per i tag la firma e' obbligatoria
         run: sh scripts/build-zip-android.sh
+      - name: Controllo dell'apk (versione e firma)
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/aapt2" dump badging dist/ER-Maker-Android.apk | grep -E "^package:"
+          "$BT/aapt2" dump badging dist/ER-Maker-Android.apk | grep -q "versionName='$ERM_VERSION'" || { echo "::error::La versione dell'apk non e' $ERM_VERSION"; exit 1; }
+          "$BT/apksigner" verify --print-certs dist/ER-Maker-Android.apk | grep -E "certificate (DN|SHA-256)"
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ER-Maker-Android.zip
           archive: false
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ER-Maker-Android.apk
+          archive: false
+          if-no-files-found: error
 
+  # ------------------------------------------------------------------ Release (solo per i tag)
   release:
-    name: Allega gli zip alla Release
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, linux, macos, android]
+    name: Pubblica la Release
+    if: needs.prepare.outputs.is_tag == 'true'
+    needs: [prepare, windows, linux, macos, android]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
         with:
-          path: zip
+          path: release-files
           merge-multiple: true
-      - name: Elenco degli zip
-        run: ls -lhR zip
-      - name: Crea la Release con gli zip
+      - name: "Controllo dei file (nomi esatti, li usano gli aggiornamenti automatici)"
+        run: |
+          ls -lh release-files
+          for f in ER-Maker-Windows.zip ER-Maker-Linux.zip ER-Maker-macOS.zip ER-Maker-macOS-AppleSilicon.zip ER-Maker-Android.zip ER-Maker-Android.apk; do
+            [ -s "release-files/$f" ] || { echo "::error::Manca $f"; exit 1; }
+          done
+      - name: Impronte SHA-256 (SHA256SUMS.txt)
+        working-directory: release-files
+        run: |
+          sha256sum ER-Maker-*.zip ER-Maker-*.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Crea (o aggiorna) la Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
-          FILES=$(find zip -type f -name '*.zip')
-          [ -n "$FILES" ] || { echo "Nessuno zip trovato"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" $FILES --repo "$GITHUB_REPOSITORY" --title "ER-Maker $GITHUB_REF_NAME" --generate-notes
+          FILES=(release-files/ER-Maker-*.zip release-files/ER-Maker-*.apk release-files/SHA256SUMS.txt)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "La Release $TAG esiste gia': sostituisco i file."
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            ARGS=(--title "ER-Maker $TAG" --verify-tag)
+            if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
+            if [ -f "release-notes/$TAG.md" ]; then
+              echo "Note della release: release-notes/$TAG.md"
+              ARGS+=(--notes-file "release-notes/$TAG.md")
+            else
+              echo "Nessun file release-notes/$TAG.md: note generate da GitHub."
+              ARGS+=(--generate-notes)
+            fi
+            gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" "${ARGS[@]}"
+          fi
+
+  # ------------------------------------------------------------------ Sito web (facoltativo)
+  web:
+    name: Sito web (GitHub Pages)
+    # solo per le release stabili e solo se hai attivato la variabile DEPLOY_WEB = true (Settings > Variables)
+    if: needs.prepare.outputs.is_tag == 'true' && needs.prepare.outputs.prerelease == 'false' && vars.DEPLOY_WEB == 'true'
+    needs: [prepare, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Scrive la versione nella pagina web, nel service worker e in version.json
+        run: sh scripts/stamp-web.sh "${{ needs.prepare.outputs.version }}" "$GITHUB_REPOSITORY"
+      - name: Prepara i file del sito
+        run: |
+          mkdir _site
+          cp -R web/. _site/
+          rm -rf _site/downloads                 # gli zip stanno nelle Release, non nel sito
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Pubblica
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -8,6 +8,7 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -16,8 +17,9 @@ import android.widget.Toast;
 import java.io.OutputStream;
 
 /**
- * ER-Maker per Android: mostra la versione web (assets/index.html) in una WebView a tutto schermo
- * e collega il salvataggio dei file (.erm, .svg, .png) al selettore di file di Android.
+ * ER-Maker per Android: mostra la versione web (assets/index.html) in una WebView a tutto schermo,
+ * collega il salvataggio dei file (.erm, .svg, .png) al selettore di file di Android e
+ * gestisce gli aggiornamenti dalle GitHub Releases (vedi {@link AppUpdater}).
  */
 public class MainActivity extends Activity {
     private static final int REQ_OPEN = 1;
@@ -26,12 +28,15 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> openCallback;
     private byte[] pendingSave;
+    private AppUpdater updater;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
         setContentView(web);
+        updater = new AppUpdater(this, BuildConfig.GITHUB_REPO, ev -> runOnUiThread(() -> sendToPage(ev.toString())));
+        updater.cleanup();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -40,7 +45,21 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setSupportZoom(false);               // lo zoom lo gestisce la pagina (pizzico a due dita)
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // la pagina e' solo quella inclusa nell'app: ogni altro indirizzo si apre nel browser, mai dentro la WebView
+            // (che espone AndroidBridge)
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if ("file".equals(u.getScheme()) && u.getPath() != null && u.getPath().startsWith("/android_asset/")) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                } catch (Exception ignored) {
+                    // nessuna app per aprire l'indirizzo
+                }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -66,8 +85,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Invia un evento di aggiornamento alla pagina: window.ermUpdateEvent({type: ...}). */
+    private void sendToPage(String json) {
+        if (web == null) return;
+        // U+2028/U+2029 non sono ammessi dentro le stringhe JavaScript delle WebView meno recenti
+        String safe = json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        web.evaluateJavascript("window.ermUpdateEvent&&window.ermUpdateEvent(" + safe + ")", null);
+    }
+
     /** Funzioni richiamabili dalla pagina come AndroidBridge.saveFile(...). */
     private final class Bridge {
+        /** Versione installata (versionName, es. "3.0.1"). */
+        @JavascriptInterface
+        public String getVersion() { return updater.versionName(); }
+
+        /** Cerca una Release piu' recente; l'esito arriva come evento available / none / error. */
+        @JavascriptInterface
+        public void checkUpdate() { updater.check(); }
+
+        /** Scarica l'.apk dalla Release e avvia l'installer di sistema (chiede prima il permesso "app sconosciute" se manca). */
+        @JavascriptInterface
+        public void startUpdate() { updater.startUpdate(); }
+
+        @JavascriptInterface
+        public void cancelUpdate() { updater.cancel(); }
+
         @JavascriptInterface
         public void saveFile(String name, String mime, String base64) {
             try {

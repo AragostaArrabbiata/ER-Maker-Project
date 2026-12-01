@@ -17,23 +17,17 @@ Prerequisito unico: **JDK 21** (non il solo JRE), es. Eclipse Temurin → https:
 |---|---|
 | Provare l'app subito | `run-dev.bat` |
 | Verificare la logica (senza interfaccia) | `run-tests.bat` |
-| Creare `ER-Maker.exe` + installer | `build-installer.bat` |
-| Creare lo zip da distribuire (con disinstallatore) | `build-zip-windows.bat` |
+| Creare lo zip da distribuire (con disinstallatore) | `scripts\build-zip-windows.bat` |
 
-`build-installer.bat`:
-1. controlla il JDK (≥ 17, con `jpackage`);
-2. scarica **Gradle 8.10.2** in `.tools\` (una sola volta; non serve installare Gradle);
-3. compila, crea il runtime Java ridotto (jlink) e `build\jpackage\ER-Maker\ER-Maker.exe`
-   → **app portabile già funzionante**, senza Java installato sul PC di destinazione;
-4. se trova **Inno Setup 6** (gratuito, https://jrsoftware.org/isdl.php) crea
-   `dist\ER-Maker-Setup-3.0.0.exe`: procedura guidata IT/EN, scorciatoie, associazione file `.erm`,
-   **disinstallatore**: chiede una sola conferma (predefinito *Sì*) e poi elimina **tutto**: la cartella del
-   programma, `%APPDATA%\ER-Maker` e `Documenti\ER-Maker` (impostazioni, salvataggi automatici, **progetti ed
-   esportazioni**: non sono recuperabili). Con `/SILENT` o `/VERYSILENT` cancella senza chiedere.
-   In alternativa usa **WiX 3.x** via `jpackage`.
+Su Linux/macOS: `./run-dev.sh`, `./run-tests.sh`, `sh scripts/build-zip-linux.sh`, `sh scripts/build-zip-mac.sh`.
+Gli script di `scripts/` si possono lanciare da qualunque cartella: passano da soli alla cartella principale del progetto.
+Lo zip Windows si costruisce solo su Windows, quello Linux solo su Linux, quelli macOS solo su un Mac.
 
-Su Linux/macOS: `./run-dev.sh`, `./run-tests.sh`, `./build-installer-linux.sh`, `./build-installer-mac.sh` (vedi sezione 8).
-Il pacchetto `.exe` si costruisce solo su Windows, quelli Linux/macOS solo sul rispettivo sistema.
+`scripts\build-zip-windows.bat` controlla il JDK (≥ 17, con `jpackage`), scarica **Gradle 8.10.2** in `.tools\` (una sola volta), compila,
+crea il runtime Java ridotto (jlink) e `build\jpackage\ER-Maker\ER-Maker.exe` → **app portabile**, senza Java installato sul PC di destinazione,
+e la impacchetta in `dist\ER-Maker-Windows.zip` con il file di disinstallazione. Il **disinstallatore** chiede una sola conferma e poi elimina
+**tutto**: la cartella del programma, `%APPDATA%\ER-Maker` e `Documenti\ER-Maker` (impostazioni, salvataggi automatici, **progetti ed esportazioni**:
+non sono recuperabili).
 
 ### Zip da distribuire al pubblico (uno per sistema operativo)
 
@@ -42,88 +36,41 @@ file di disinstallazione e `LEGGIMI.txt`. La pagina web (`web/`) fa scegliere al
 
 | Sistema | Si crea con (sul sistema indicato) | File in `dist/` | Dentro la cartella `ER-Maker` |
 |---|---|---|---|
-| Windows | `build-zip-windows.bat` (Windows) | `ER-Maker-Windows.zip` | `ER-Maker.exe`, `Disinstalla-ER-Maker.bat` |
-| Linux | `./build-zip-linux.sh` (Linux) | `ER-Maker-Linux.zip` | `bin/ER-Maker`, `Disinstalla-ER-Maker.sh` |
-| macOS | `./build-zip-mac.sh` (Mac) | `ER-Maker-macOS.zip` | `ER-Maker.app`, `Disinstalla ER-Maker.command` |
-| Android | `build-zip-android.bat` / `./build-zip-android.sh` (serve l'Android SDK) | `ER-Maker-Android.zip` | `ER-Maker.apk`, `LEGGIMI.txt` |
+| Windows | `scripts\build-zip-windows.bat` (Windows) | `ER-Maker-Windows.zip` | `ER-Maker.exe`, `Disinstalla-ER-Maker.bat` |
+| Linux | `sh scripts/build-zip-linux.sh` (Linux) | `ER-Maker-Linux.zip` | `bin/ER-Maker`, `Disinstalla-ER-Maker.sh` |
+| macOS | `sh scripts/build-zip-mac.sh` (Mac) | `ER-Maker-macOS.zip` | `ER-Maker.app`, `Disinstalla ER-Maker.command` |
+| Android | `sh scripts/build-zip-android.sh` (serve l'Android SDK) | `ER-Maker-Android.zip` e `ER-Maker-Android.apk` | `ER-Maker.apk`, `LEGGIMI.txt` |
 
-Windows, Linux e macOS vanno costruiti **ciascuno sul proprio sistema** (il runtime Java e JavaFX sono specifici della piattaforma;
-Intel e Apple Silicon richiedono due Mac diversi). Poi `make-downloads.bat/.sh` copia gli zip in `web/downloads/` per il sito.
+### Release e aggiornamenti automatici (GitHub)
 
-**Senza avere Linux, Mac o l'Android SDK**: il workflow `.github/workflows/build-zips.yml` costruisce gli zip su GitHub (macchine Windows,
-Linux, macOS Intel e Apple Silicon, Android). Lo avvii da *Actions → Build zip ER-Maker → Run workflow* e, nella pagina dell'esecuzione, scarichi gli artifact:
-ognuno **è già lo zip finito** (`ER-Maker-Windows.zip`, `-Linux.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Android.zip`),
-senza uno zip dentro lo zip (`archive: false` di `upload-artifact` v7). Se crei un tag `v…` (es. `v3.0.1`) gli zip vengono allegati anche a una Release.
-La build Apple Silicon usa l'etichetta fissa `macos-15` (arm64) e l'app viene firmata "ad-hoc" (necessario sui chip M1+). Lo zip `ER-Maker-macOS.zip`
-e' la versione Intel (gira su tutti i Mac, su quelli Apple Silicon con Rosetta); la versione nativa e' `ER-Maker-macOS-AppleSilicon.zip`.
-
-**Disinstallazione** (doppio click sul file dentro la cartella `ER-Maker`): mostra cosa verra' eliminato, chiede **una** conferma
-(predefinito *Sì*) e poi cancella la cartella intera del programma e le cartelle dei dati. Senza domande: `/yes` (Windows) o `--yes` (Linux/macOS).
-
-| Sistema | Cartelle eliminate oltre alla cartella del programma |
-|---|---|
-| Windows | `%APPDATA%\ER-Maker` (salvataggi automatici e impostazioni), `Documenti\ER-Maker` (progetti ed esportazioni) |
-| Linux | `~/.config/er-maker`, `~/Documents/ER-Maker` |
-| macOS | `~/Library/Application Support/ER-Maker` (+ `Caches`, `Logs`), `~/Documents/ER-Maker`, `ER-Maker.app` in Applicazioni |
-| Android | nessun file: si disinstalla dalle Impostazioni di Android, che toglie anche i dati interni dell'app |
-
-I progetti in `Documenti\ER-Maker` **non sono recuperabili** dopo la disinstallazione. Per sicurezza il disinstallatore non cancella nulla
-se non si trova nella cartella di ER-Maker (controlla `ER-Maker.exe` / `bin/ER-Maker` / `ER-Maker.app`) e rifiuta Desktop, Documenti e Download.
-
----------------------------------------------------------------------------
-
-## 2. Architettura
+Gli zip si costruiscono **su GitHub** con `.github/workflows/build-zips.yml` e si pubblicano nelle **GitHub Releases**. Per fare una release:
 
 ```
- ┌──────────────────────────── ui (JavaFX) ─────────────────────────────┐
- │ MainView ── EditorCanvas ── DiagramPainter   Dialogs / FloatingMenu │
- │ PropertiesPanel   ThemeManager (CSS)   Fonts   ImageExporter        │
- └──────────────┬───────────────────────────────────────────────────────┘
-                │ usa
- ┌──────────────▼──────────────┐   ┌────────────────────────────────────┐
- │ core  EditorModel + History │   │ service  AppPaths  Settings  I18n  │
- │ (selezione, undo/redo,      │   │ AppLog (cartelle, preferenze,      │
- │  copia/incolla, collega…)   │   │ lingua live, log errori)           │
- └──────────────┬──────────────┘   └────────────────────────────────────┘
-                │
- ┌──────────────▼──────────────┐   ┌────────────────────────────────────┐
- │ model  Project ErNode       │   │ io  ProjectCodec (.erm/.json)      │
- │        ErEdge ErAttribute   │   │     XmlExporter/Importer  SvgExporter │
- │ layout LayoutEngine Palette │   │     FileIO (scrittura atomica)     │
- └─────────────────────────────┘   └────────────────────────────────────┘
+git tag v3.0.1
+git push origin v3.0.1
 ```
 
-Scelte principali:
-
-* **Nessuna libreria di terzi** oltre a JavaFX (JSON, XML e SVG sono scritti con il solo JDK):
-  meno punti di rottura e `jlink` funziona senza configurazioni speciali.
-* **Niente FXML**: l'interfaccia è costruita in codice e stilata via CSS, così non esistono file
-  `.fxml` mancanti o controller non collegati (causa tipica degli errori dello zip precedente).
-* **Un solo codice di disegno** (`DiagramPainter`) per lo schermo e per PNG/JPG; `SvgExporter`
-  riusa lo stesso `LayoutEngine`. Il `LayoutEngine` replica le misure CSS Tailwind dell'HTML
-  (padding, bordi, esagono con inset 28, ecc.) ed è Java puro, quindi testabile.
-* **Temi**: `base.css` contiene *solo layout*; `light.css` / `dark.css` definiscono le stesse variabili
-  `-er-*` con colori diversi. Cambiare tema = sostituire un foglio di stile, il layout non cambia.
-* **Lingue**: `messages_it.properties` / `messages_en.properties`; la UI usa `I18n.bind("chiave")`,
-  quindi i testi si aggiornano subito (nessun riavvio). Per aggiungere una lingua: nuovo file
-  `messages_xx.properties` + voce in `Dialogs.settings`.
+Il numero del tag è l'**unica fonte della versione**: finisce nell'app desktop, nell'apk Android (`versionName` e `versionCode`) e nella versione web.
+Le app desktop e Android, all'avvio, confrontano la propria versione con l'ultima Release e propongono **«Aggiorna ora»**; la versione web si
+aggiorna in background senza ricaricare la pagina. Architettura, configurazione (chiave di firma Android) e risoluzione dei problemi: **`docs/AGGIORNAMENTI.md`**.
 
 ### Struttura delle cartelle
 
 ```
 ER-Maker/
 ├─ build.gradle  settings.gradle  gradle.properties     build + jlink/jpackage
-├─ run-dev.bat  run-tests.bat  build-installer.bat      script Windows (.sh equivalenti per Linux/macOS)
-├─ build-installer-linux.sh  build-installer-mac.sh  build-apk.bat/.sh  make-downloads.bat/.sh
-├─ build-zip-windows.bat  build-zip-linux.sh  build-zip-mac.sh  build-zip-android.bat/.sh   zip da distribuire
-├─ .github/workflows/build-zips.yml   costruisce i 4 zip su GitHub Actions
+├─ run-dev.bat  run-tests.bat                           script Windows (.sh equivalenti per Linux/macOS)
+├─ scripts/          build-zip-windows.bat  build-zip-linux.sh  build-zip-mac.sh  build-zip-android.sh  build-apk.sh
+│                    stamp-web.sh  update-selftest.sh
+├─ .github/workflows/build-zips.yml   costruisce gli zip, crea la Release (tag v*) e pubblica il sito
+├─ docs/AGGIORNAMENTI.md   sistema di aggiornamento (architettura, configurazione, problemi)
 ├─ tools/            check-jdk  ensure-gradle  (.bat e .sh)
 ├─ packaging/        ER-Maker.iss (installer Windows), er-maker.ico, LICENSE.txt, erm-association.properties
-│                    linux/ (install.sh uninstall.sh make-run.sh Disinstalla-ER-Maker.sh)   mac/ (uninstall-mac.command, Disinstalla ER-Maker.command)
+│                    linux/ (Disinstalla-ER-Maker.sh)   mac/ (Disinstalla ER-Maker.command)
 │                    windows/ (Disinstalla-ER-Maker.bat)   android/   make-zip.sh   (LEGGIMI.txt in ogni cartella)
-├─ web/              index.html (versione web/PWA), manifest, service worker, downloads/
+├─ web/              index.html (versione web/PWA), manifest, sw.js (service worker), version.json
 ├─ android/          progetto Android (WebView che mostra web/index.html)
-├─ tests/            SelfTest.java  XmlTest.java  UmlTest.java   test della logica (senza JavaFX)
+├─ tests/            SelfTest.java  XmlTest.java  UmlTest.java  UpdateTest.java   test della logica (senza JavaFX)
 └─ src/main/
    ├─ java/module-info.java
    ├─ java/com/ermaker/
@@ -248,33 +195,32 @@ Al primo avvio potrebbe quindi comparire un errore residuo: copia il testo compl
 
 ## 8. Linux, macOS, versione web e Android
 
-**Linux** — `./build-installer-linux.sh` (da Linux; serve JDK 21, internet la prima volta, `binutils`) crea
-`dist/ER-Maker-Setup-3.0.0-linux-x64.run` (+ `.deb` / `.rpm` se ci sono `dpkg-deb`+`fakeroot` / `rpmbuild`).
-Installa con `sh ER-Maker-Setup-…run` (solo per te, senza sudo; con `sudo … --system` per tutti): menu applicazioni,
-icona, comando `er-maker`, associazione `.erm`. **Disinstalla** con `sh ER-Maker-Setup-…run --uninstall --yes`
-(oppure `~/.local/share/ER-Maker/uninstall.sh`): elimina programma, `~/.config/er-maker` e `~/Documents/ER-Maker`.
-Per un `.deb` installato con apt: `sudo apt remove er-maker` e poi `packaging/linux/uninstall.sh --data-only --yes`.
+**Linux** — `sh scripts/build-zip-linux.sh` (da Linux; serve JDK 21, internet la prima volta, `binutils`, `zip`) crea `dist/ER-Maker-Linux.zip`.
+Si estrae e si avvia `bin/ER-Maker`. **Disinstalla** con `Disinstalla-ER-Maker.sh` (dentro la cartella): elimina programma,
+`~/.config/er-maker` e `~/Documents/ER-Maker`.
 
-**macOS** — `./build-installer-mac.sh` (da un Mac; Intel e Apple Silicon vanno costruiti ciascuno sul proprio tipo di Mac)
-crea `dist/ER-Maker-3.0.0.dmg` (+ `.pkg` con `ERM_PKG=1`) e `Disinstalla ER-Maker.command`, che elimina app,
-`~/Library/Application Support/ER-Maker` e `~/Documents/ER-Maker`. L'app non è firmata/notarizzata: al primo avvio
-clic destro → Apri, oppure `xattr -dr com.apple.quarantine /Applications/ER-Maker.app`. Per firmarla serve un account Apple Developer.
+**macOS** — `sh scripts/build-zip-mac.sh` (da un Mac; Intel e Apple Silicon vanno costruiti ciascuno sul proprio tipo di Mac) crea
+`dist/ER-Maker-macOS.zip` con `ER-Maker.app` (firmata «ad-hoc», necessario sui chip M1+) e `Disinstalla ER-Maker.command`, che elimina app,
+`~/Library/Application Support/ER-Maker` e `~/Documents/ER-Maker`. L'app non è notarizzata: al primo avvio clic destro → Apri.
+Per aggiornarsi da sola l'app deve stare in una cartella scrivibile (consigliata *Applicazioni*): se macOS la avvia da una copia temporanea
+(App Translocation) il programma lo segnala e propone di scaricare la nuova versione a mano.
 
 **Web** — `web/index.html` è l'editor completo in un solo file (funzioni principali: entità, relazioni, classi UML, collegamenti,
 rinomina, attributi/variabili/metodi, trascinamento, zoom con rotella o pizzico a due dita, undo/redo, salvataggio automatico nel
 browser, apri/salva `.erm` compatibile con l'app desktop, export SVG/PNG). Non ha: temi scuri del disegno, import/export XML e JPG,
-ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`.
-Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e funziona offline. Il pulsante **Scarica app** propone i 4 zip
-(`web/downloads/ER-Maker-Windows.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Linux.zip`, `-Android.zip`), mettendo per primo il sistema rilevato:
-i file si creano con i `build-zip-*` (vedi sezione 1) e si copiano nel sito con `make-downloads.bat/.sh`.
+ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`
+(oppure lascia fare al workflow: vedi `docs/AGGIORNAMENTI.md`, «Sito web»). Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e
+funziona offline. Il pulsante **Scarica app** propone i file dell'**ultima Release di GitHub**
+(`https://github.com/<utente>/<repo>/releases/latest/download/ER-Maker-Windows.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Linux.zip`, `-Android.apk`),
+mettendo per primo il sistema rilevato: gli zip non si copiano più nel sito.
 
-**Android (.apk)** — `build-apk.bat` / `./build-apk.sh` creano `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
+**Android (.apk)** — `sh scripts/build-apk.sh` crea `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
 `web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). L'interfaccia è la
 stessa dell'app desktop (barra in alto, barra laterale, pannello proprietà, tema chiaro/scuro); le Impostazioni contengono solo
-**lingua** e **tema chiaro/scuro**. Servono JDK 17+,
-Android SDK (piattaforma 34 + build-tools) e internet. L'apk è firmato con la chiave di debug: va bene per installarlo a mano
-(consenti "app sconosciute"); per il Play Store serve una build *release* firmata con la tua chiave. Senza Android SDK:
-pubblica `web/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.
+**lingua** e **tema chiaro/scuro**. Servono JDK 17+, Android SDK (piattaforma 34 + build-tools) e internet.
+**Firma:** Android aggiorna un'app solo se il nuovo apk è firmato con la **stessa chiave** di quello installato. Le release di GitHub sono firmate con la
+chiave salvata nei Secrets del repository (vedi `docs/AGGIORNAMENTI.md`); una build in locale senza chiave usa quella di debug e non si aggiorna con le release.
+Senza Android SDK: pubblica `web/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.
 
 ---------------------------------------------------------------------------
 

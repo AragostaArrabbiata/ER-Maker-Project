@@ -49,7 +49,6 @@ import java.util.Map;
 
 /** Finestra principale: stessa disposizione della pagina web (header, barra laterale, canvas, pannello). */
 public final class MainView {
-    public static final String VERSION = "3.0.0";
 
     private final Stage stage;
     private final HostServices hostServices;
@@ -80,6 +79,7 @@ public final class MainView {
     private boolean bannerUml;
     private String cardEdgeId;
     private Timeline autosave;
+    private UpdateController updates;
 
     public MainView(Stage stage, HostServices hostServices, Settings settings) {
         this.stage = stage;
@@ -89,6 +89,7 @@ public final class MainView {
 
     // ====================================================================== scena
     public Scene createScene() {
+        updates = new UpdateController(settings, modals, hostServices, model::getFile, this::confirmDiscardThen, this::exitForUpdate);
         model.setNaming(new Naming() {
             public String entity(int n) { return I18n.get("naming.entity") + "_" + n; }
             public String relation(int n) { return I18n.get("naming.relation") + "_" + n; }
@@ -132,6 +133,7 @@ public final class MainView {
 
     /** Dopo la visualizzazione: apre il file passato come argomento o propone il ripristino. */
     public void afterShow(Path fileToOpen) {
+        updates.start();
         if (fileToOpen != null && Files.isRegularFile(fileToOpen)) {
             openPath(fileToOpen);
             return;
@@ -187,7 +189,9 @@ public final class MainView {
         HBox left = new HBox(8, fileBtn, saveBtn, sep(), undo, redo, sep(), clear, export, panelBtn, moon);
         left.setAlignment(Pos.CENTER_LEFT);
 
-        HBox header = new HBox(left, UiKit.spacer(), gear);
+        HBox right = new HBox(8, updates.pillButton(), gear);
+        right.setAlignment(Pos.CENTER_RIGHT);
+        HBox header = new HBox(left, UiKit.spacer(), right);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("header");
         header.setMinHeight(56);
@@ -828,6 +832,8 @@ public final class MainView {
             }
             public void autosaveChanged() { settings.save(); restartAutosave(); }
             public void openFolder(Path p) { MainView.this.openFolder(p); }
+            public void updateAutoChanged() { settings.save(); }
+            public void checkUpdates(java.util.function.Consumer<String> status) { updates.checkNow(status); }
         };
         modals.show(Dialogs.settings(settings, a, modals::hide), modals::hide);
     }
@@ -872,6 +878,13 @@ public final class MainView {
         } catch (IOException ex) {
             AppLog.error("Salvataggio automatico non riuscito", ex);
         }
+    }
+
+    /** Chiusura per installare un aggiornamento: le modifiche sono gia' state salvate o scartate dall'utente. */
+    private void exitForUpdate() {
+        deleteRecovery();
+        settings.save();
+        Platform.exit();
     }
 
     private void requestExit() {

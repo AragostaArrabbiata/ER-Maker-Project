@@ -1,7 +1,8 @@
 #!/bin/sh
 # Crea dist/ER-Maker-macOS.zip: ER-Maker.app con runtime Java incluso + file di disinstallazione.
 # Va eseguito SU UN MAC (Intel e Apple Silicon vanno costruiti ciascuno sul proprio tipo di Mac).
-cd "$(dirname "$0")" || exit 1
+# gli script stanno in scripts/: si lavora dalla cartella principale del progetto (dove ci sono tools/, packaging/, build/, dist/)
+cd "$(dirname "$0")/.." || exit 1
 echo "=============================================="
 echo "  ER-Maker - Creazione dist/ER-Maker-macOS.zip"
 echo "=============================================="

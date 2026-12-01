@@ -10,6 +10,8 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] args) {
+        // diagnostica senza finestra (usata dalla build per provare il collegamento a GitHub): --update-selftest
+        if (com.ermaker.update.UpdateCli.handle(args)) return;
         Application.launch(App.class, args);
     }
 }

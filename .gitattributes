@@ -1,0 +1,22 @@
+# Fine riga fissi per tipo di file: uno script .bat con fine riga Unix (LF) puo' non trovare le etichette (goto) su Windows,
+# e uno script .sh con CRLF dice "bad interpreter" su Linux/macOS. Cosi' restano giusti qualunque sia il computer
+# da cui si fa il commit. Dopo aver aggiunto questo file:   git add --renormalize .
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+*.sh       text eol=lf
+*.command  text eol=lf
+*.gradle   text eol=lf
+*.properties text eol=lf
+*.yml      text eol=lf
+*.java     text eol=lf
+*.html     text eol=lf
+*.js       text eol=lf
+*.css      text eol=lf
+*.json     text eol=lf
+*.md       text eol=lf
+*.txt      text
+*.png      binary
+*.jar      binary
+*.zip      binary
+*.ttf      binary
+*.woff2    binary
