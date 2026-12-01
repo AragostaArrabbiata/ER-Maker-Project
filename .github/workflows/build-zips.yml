@@ -155,10 +155,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14-intel
+          # Intel
+          - runner: macos-13
             arch: Intel
             java_arch: x64
             zip: ER-Maker-macOS.zip
+          # Apple Silicon (M1 / M2 / M3 / M4)
           - runner: macos-14
             arch: AppleSilicon
             java_arch: aarch64
