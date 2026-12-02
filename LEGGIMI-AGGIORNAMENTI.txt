@@ -7,11 +7,12 @@ Contiene SOLO i file nuovi o modificati. Estrai lo zip dentro la cartella che CO
      git add --renormalize .
      git rm --cached android/local.properties android/app/src/main/assets/index.html
      git rm -r --cached web/downloads          (gli zip ora stanno nelle GitHub Releases; poi puoi cancellare la cartella)
+   Poi:  git add .   git commit -m "Aggiornamenti automatici"   git push
 
 2) Chiave di firma Android e Secrets su GitHub (una volta sola):  docs/AGGIORNAMENTI.md, sezione "Configurazione".
 
-3) Prova in locale:   run-tests.bat   (deve finire con "Tutti i test sono passati")
+3) Prova senza pubblicare:  GitHub > Actions > "Build e Release ER-Maker" > Run workflow  (versione VUOTA).
 
-4) Pubblica:   git tag v3.0.1   e   git push origin v3.0.1
+4) Pubblica:  Run workflow scrivendo la versione (es. 3.0.2).  Non serve nessun comando sul tuo PC.
 
 Tutta la documentazione e' in docs/AGGIORNAMENTI.md.

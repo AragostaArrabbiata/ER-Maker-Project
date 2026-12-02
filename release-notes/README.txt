@@ -1,6 +1,6 @@
 Note di rilascio (facoltative)
 ==============================
-Per far comparire testo scelto da te nella finestra «Aggiornamento disponibile», crea un file con il nome del tag:
+Per far comparire testo scelto da te (puoi crearlo anche dal sito di GitHub: Add file > Create new file) nella finestra «Aggiornamento disponibile», crea un file con il nome del tag:
 
     release-notes/v3.0.1.md
 

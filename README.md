@@ -44,13 +44,10 @@ file di disinstallazione e `LEGGIMI.txt`. La pagina web (`web/`) fa scegliere al
 ### Release e aggiornamenti automatici (GitHub)
 
 Gli zip si costruiscono **su GitHub** con `.github/workflows/build-zips.yml` e si pubblicano nelle **GitHub Releases**. Per fare una release:
+su github.com **Actions → Build e Release ER-Maker → Run workflow**, scrivi la versione (es. `3.0.2`) e conferma. Il workflow prova il codice,
+costruisce tutto, crea il tag `v3.0.2` e la Release (in alternativa: `git tag v3.0.2` e `git push origin v3.0.2`). Versione vuota = solo prova.
 
-```
-git tag v3.0.1
-git push origin v3.0.1
-```
-
-Il numero del tag è l'**unica fonte della versione**: finisce nell'app desktop, nell'apk Android (`versionName` e `versionCode`) e nella versione web.
+Il numero della versione (il tag) è l'**unica fonte**: finisce nell'app desktop, nell'apk Android (`versionName` e `versionCode`) e nella versione web.
 Le app desktop e Android, all'avvio, confrontano la propria versione con l'ultima Release e propongono **«Aggiorna ora»**; la versione web si
 aggiorna in background senza ricaricare la pagina. Architettura, configurazione (chiave di firma Android) e risoluzione dei problemi: **`docs/AGGIORNAMENTI.md`**.
 

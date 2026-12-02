@@ -1,37 +1,47 @@
-# ER-Maker - costruisce gli zip, li pubblica nelle GitHub Releases e (opzionale) aggiorna il sito web.
+# ER-Maker - prova il codice, costruisce gli zip, li pubblica nelle GitHub Releases e (opzionale) aggiorna il sito web.
 #
-# COME SI USA
-#   Release:  crea un tag con il numero di versione e mandalo su GitHub:
-#                 git tag v3.0.1
-#                 git push origin v3.0.1
-#             Il workflow costruisce tutto con QUELLA versione e crea la Release (ogni tag "v3.0.1-beta.1" con un
-#             suffisso diventa una pre-release: le app NON la propongono come aggiornamento).
-#   Prova:    scheda "Actions" > "Build e Release ER-Maker" > "Run workflow": costruisce gli zip ma non pubblica nulla.
+# COME SI FA UNA RELEASE (tutto dal sito di GitHub, senza comandi sul tuo PC)
+#   1. (facoltativo) scrivi le note in release-notes/v3.0.2.md: sono il testo che le app mostrano nella finestra di aggiornamento.
+#   2. Scheda "Actions" > "Build e Release ER-Maker" > "Run workflow" > scrivi la versione (es. 3.0.2) > "Run workflow".
+#   3. Dopo circa 30 minuti, se e' tutto verde, GitHub crea da solo il tag v3.0.2 e la Release con tutti i file:
+#      le app si accorgono della versione nuova e propongono "Aggiorna ora".
+#   Alternativa per chi usa git:   git tag v3.0.2   e   git push origin v3.0.2   (stesso risultato).
+#   "Run workflow" lasciando la versione VUOTA = solo prova: costruisce e controlla tutto ma non pubblica nulla.
+#   Un numero con suffisso (3.1.0-beta.1) crea una pre-release: le app NON la propongono come aggiornamento.
+#
+# SE I RUNNER macOS APPLE SILICON DI GITHUB SONO SATURI (errore "The job was not acquired by Runner of type hosted")
+#   - il workflow riprova da solo su un altro gruppo di runner (macos-15, poi macos-26);
+#   - se falliscono entrambi: apri l'esecuzione e premi "Re-run failed jobs" (rifa' solo i job rossi, gli altri file restano);
+#   - se non vuoi aspettare: "Run workflow" con la spunta "Salta Apple Silicon": la release esce senza lo zip Apple Silicon.
+#     Poi, per completarla: "Run workflow" scegliendo come ramo/tag "Tag: v3.0.2" (versione vuota) e il file mancante viene aggiunto.
 #
 # FILE PUBBLICATI NELLA RELEASE (i nomi sono usati dagli aggiornamenti automatici: non cambiarli)
-#   ER-Maker-Windows.zip             \
-#   ER-Maker-Linux.zip                |  scaricati dall'app desktop quando clicchi "Aggiorna ora"
-#   ER-Maker-macOS.zip  (Intel)       |
-#   ER-Maker-macOS-AppleSilicon.zip  /
-#   ER-Maker-Android.apk             <- scaricato dall'app Android quando tocchi "Aggiorna ora"
-#   ER-Maker-Android.zip             apk + istruzioni, per chi scarica a mano
-#   SHA256SUMS.txt                   impronte dei file: le app le controllano prima di installare
-#
-# NOTE DELLA RELEASE (le mostra l'app nella finestra "Aggiornamento disponibile")
-#   Se esiste il file release-notes/v3.0.1.md viene usato come testo della Release; altrimenti GitHub genera
-#   l'elenco delle modifiche da solo.
+#   ER-Maker-Windows.zip / ER-Maker-Linux.zip / ER-Maker-macOS.zip (Intel) / ER-Maker-macOS-AppleSilicon.zip
+#                                     scaricati dall'app desktop quando clicchi "Aggiorna ora"
+#   ER-Maker-Android.apk              scaricato dall'app Android quando tocchi "Aggiorna ora"
+#   ER-Maker-Android.zip              apk + istruzioni, per chi scarica a mano
+#   SHA256SUMS.txt                    impronte dei file: le app le controllano prima di installare
 #
 # SERVE UNA VOLTA SOLA (vedi docs/AGGIORNAMENTI.md)
 #   - Secrets del repository per firmare l'app Android: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 #     ANDROID_KEY_ALIAS (e, se diversa, ANDROID_KEY_PASSWORD). Senza, la release Android viene fermata.
 #   - (facoltativo) sito web su GitHub Pages: Settings > Pages > Source = "GitHub Actions" e variabile DEPLOY_WEB = true.
-#
-# Gli zip sono costruiti con gli script presenti nella cartella scripts/.
 
 name: Build e Release ER-Maker
 
 on:
   workflow_dispatch:
+    inputs:
+      versione:
+        description: "Versione da pubblicare, es. 3.0.2 (vuoto = solo prova, non pubblica nulla)"
+        type: string
+        required: false
+        default: ""
+      senza_apple_silicon:
+        description: "Salta Apple Silicon (solo se i runner Mac di GitHub sono saturi): la release esce senza quello zip"
+        type: boolean
+        required: false
+        default: false
   push:
     tags: ['v*']
 
@@ -54,41 +64,76 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
-      is_tag: ${{ steps.v.outputs.is_tag }}
+      is_release: ${{ steps.v.outputs.is_release }}
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v6
-      - name: Ricava la versione dal tag
+      - name: Ricava la versione
         id: v
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.versione }}
         run: |
+          RX='[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-[0-9A-Za-z.-]+)?'     # minor e patch a 3 cifre al massimo (calcolo del versionCode Android)
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # tag spinto con git, oppure "Run workflow" scegliendo un tag come ramo
             TAG="$GITHUB_REF_NAME"
-            # vMAJOR.MINOR.PATCH, con eventuale suffisso (-beta.1). minor e patch a 3 cifre al massimo (calcolo del versionCode Android)
-            if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-[0-9A-Za-z.-]+)?$'; then
+            if ! printf '%s' "$TAG" | grep -Eq "^v$RX\$"; then
               echo "::error::Il tag '$TAG' non ha il formato vMAJOR.MINOR.PATCH (esempi: v3.0.1, v3.1.0-beta.1)"
               exit 1
             fi
             VERSION="${TAG#v}"
-            IS_TAG=true
+            IS_RELEASE=true
+          elif [ -n "$INPUT_VERSION" ]; then
+            # "Run workflow" con una versione scritta a mano: il tag lo crea il workflow a fine corsa
+            VERSION="${INPUT_VERSION#v}"
+            if ! printf '%s' "$VERSION" | grep -Eq "^$RX\$"; then
+              echo "::error::La versione '$INPUT_VERSION' non e' valida: scrivi per esempio 3.0.2 oppure 3.1.0-beta.1"
+              exit 1
+            fi
+            TAG="v$VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
+              echo "::error::Il tag $TAG esiste gia'. Per ogni release serve una versione NUOVA (mai riusare un numero gia' installato da qualcuno)."
+              exit 1
+            fi
+            IS_RELEASE=true
           else
+            # solo prova: nessuna pubblicazione
             TAG=""
             VERSION="$(grep -E '^appVersion=' gradle.properties | head -1 | cut -d= -f2 | tr -d '\r ')"
-            IS_TAG=false
+            IS_RELEASE=false
           fi
           case "$VERSION" in *-*) PRE=true ;; *) PRE=false ;; esac
-          echo "Versione: $VERSION   (tag: ${TAG:-nessuno}, pre-release: $PRE)"
+          echo "Versione: $VERSION   (tag: ${TAG:-nessuno}, pubblica: $IS_RELEASE, pre-release: $PRE)"
           {
             echo "version=$VERSION"
             echo "tag=$TAG"
-            echo "is_tag=$IS_TAG"
+            echo "is_release=$IS_RELEASE"
             echo "prerelease=$PRE"
           } >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ test della logica (se falliscono non si costruisce nulla)
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LC_ALL: C.UTF-8          # i test usano anche percorsi con accenti
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Esegue i test (run-tests.sh)
+        run: |
+          perl -pi -e 's/\r$//' run-tests.sh
+          sh run-tests.sh
 
   # ------------------------------------------------------------------ Windows
   windows:
     name: Windows
-    needs: prepare
+    needs: [prepare, test]
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -120,7 +165,7 @@ jobs:
   # ------------------------------------------------------------------ Linux
   linux:
     name: Linux
-    needs: prepare
+    needs: [prepare, test]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -144,34 +189,23 @@ jobs:
           if-no-files-found: error
 
   # ------------------------------------------------------------------ macOS
-  macos:
-    name: macOS ${{ matrix.arch }}
-    needs: prepare
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+  # Intel e Apple Silicon sono job separati. Apple Silicon ha un secondo tentativo su un altro gruppo di runner,
+  # perche' ogni tanto GitHub non riesce ad assegnare il runner ("The job was not acquired by Runner of type hosted"):
+  # e' un problema di capienza di GitHub, non del progetto. (macos-14 e' stato dismesso il 2 novembre 2026.)
+  macos-intel:
+    name: macOS Intel
+    needs: [prepare, test]
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     env:
       ERM_VERSION: ${{ needs.prepare.outputs.version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Intel
-          - runner: macos-15-intel
-            arch: Intel
-            java_arch: x64
-            zip: ER-Maker-macOS.zip
-          # Apple Silicon (M1 / M2 / M3 / M4)
-          - runner: macos-15
-            arch: AppleSilicon
-            java_arch: aarch64
-            zip: ER-Maker-macOS-AppleSilicon.zip
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-          architecture: ${{ matrix.java_arch }}
+          architecture: x64
       - name: "Diagnostica (versioni usate, utile se la build fallisce)"
         run: |
           echo "Processore del runner: $(uname -m)   macOS: $(sw_vers -productVersion)"
@@ -186,20 +220,98 @@ jobs:
         run: sh scripts/update-selftest.sh build/jpackage/ER-Maker.app/Contents/MacOS/ER-Maker "$ERM_VERSION"
       - name: Nome con il tipo di Mac
         run: |
-          if [ "${{ matrix.zip }}" != "ER-Maker-macOS.zip" ]; then
-            mv dist/ER-Maker-macOS.zip "dist/${{ matrix.zip }}"
+          if [ "ER-Maker-macOS.zip" != "ER-Maker-macOS.zip" ]; then
+            mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS.zip"
           fi
           ls -lh dist
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/${{ matrix.zip }}
+          path: dist/ER-Maker-macOS.zip
+          archive: false
+          if-no-files-found: error
+
+  macos-arm:
+    name: macOS Apple Silicon
+    if: ${{ !inputs.senza_apple_silicon }}
+    needs: [prepare, test]
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: aarch64
+      - name: "Diagnostica (versioni usate, utile se la build fallisce)"
+        run: |
+          echo "Processore del runner: $(uname -m)   macOS: $(sw_vers -productVersion)"
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          file "$JAVA_HOME/bin/java" || true
+      - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
+        run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+      - name: Crea lo zip macOS
+        run: sh scripts/build-zip-mac.sh
+      - name: Prova versione e collegamento a GitHub dell'app impacchettata
+        run: sh scripts/update-selftest.sh build/jpackage/ER-Maker.app/Contents/MacOS/ER-Maker "$ERM_VERSION"
+      - name: Nome con il tipo di Mac
+        run: |
+          if [ "ER-Maker-macOS-AppleSilicon.zip" != "ER-Maker-macOS.zip" ]; then
+            mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS-AppleSilicon.zip"
+          fi
+          ls -lh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ER-Maker-macOS-AppleSilicon.zip
+          archive: false
+          if-no-files-found: error
+
+  macos-arm-retry:
+    name: macOS Apple Silicon (secondo tentativo)
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.test.result == 'success' && !inputs.senza_apple_silicon && needs.macos-arm.result != 'success' }}
+    needs: [prepare, test, macos-arm]
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      ERM_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: aarch64
+      - name: "Diagnostica (versioni usate, utile se la build fallisce)"
+        run: |
+          echo "Processore del runner: $(uname -m)   macOS: $(sw_vers -productVersion)"
+          java -version
+          echo "JAVA_HOME=$JAVA_HOME"
+          file "$JAVA_HOME/bin/java" || true
+      - name: Script con fine riga Unix (se caricati da Windows possono avere CRLF)
+        run: find scripts -type f \( -name '*.sh' -o -name '*.command' \) -exec perl -pi -e 's/\r$//' {} +
+      - name: Crea lo zip macOS
+        run: sh scripts/build-zip-mac.sh
+      - name: Prova versione e collegamento a GitHub dell'app impacchettata
+        run: sh scripts/update-selftest.sh build/jpackage/ER-Maker.app/Contents/MacOS/ER-Maker "$ERM_VERSION"
+      - name: Nome con il tipo di Mac
+        run: |
+          if [ "ER-Maker-macOS-AppleSilicon.zip" != "ER-Maker-macOS.zip" ]; then
+            mv dist/ER-Maker-macOS.zip "dist/ER-Maker-macOS-AppleSilicon.zip"
+          fi
+          ls -lh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ER-Maker-macOS-AppleSilicon.zip
           archive: false
           if-no-files-found: error
 
   # ------------------------------------------------------------------ Android
   android:
     name: Android
-    needs: prepare
+    needs: [prepare, test]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -232,7 +344,7 @@ jobs:
           ERM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ERM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ERM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ERM_REQUIRE_RELEASE_SIGNING: ${{ needs.prepare.outputs.is_tag }}     # per i tag la firma e' obbligatoria
+          ERM_REQUIRE_RELEASE_SIGNING: ${{ needs.prepare.outputs.is_release }}     # per le release la firma e' obbligatoria
         run: sh scripts/build-zip-android.sh
       - name: Controllo dell'apk (versione e firma)
         run: |
@@ -251,11 +363,16 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # ------------------------------------------------------------------ Release (solo per i tag)
+  # ------------------------------------------------------------------ Release
   release:
     name: Pubblica la Release
-    if: needs.prepare.outputs.is_tag == 'true'
-    needs: [prepare, windows, linux, macos, android]
+    needs: [prepare, test, windows, linux, macos-intel, macos-arm, macos-arm-retry, android]
+    # parte solo se si vuole pubblicare e tutto cio' che serve e' riuscito (Apple Silicon: al primo o al secondo tentativo)
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.is_release == 'true'
+      && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.macos-intel.result == 'success' && needs.android.result == 'success'
+      && (inputs.senza_apple_silicon || needs.macos-arm.result == 'success' || needs.macos-arm-retry.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -267,9 +384,17 @@ jobs:
           path: release-files
           merge-multiple: true
       - name: "Controllo dei file (nomi esatti, li usano gli aggiornamenti automatici)"
+        env:
+          SKIP_ARM: ${{ inputs.senza_apple_silicon }}
         run: |
           ls -lh release-files
-          for f in ER-Maker-Windows.zip ER-Maker-Linux.zip ER-Maker-macOS.zip ER-Maker-macOS-AppleSilicon.zip ER-Maker-Android.zip ER-Maker-Android.apk; do
+          NEEDED="ER-Maker-Windows.zip ER-Maker-Linux.zip ER-Maker-macOS.zip ER-Maker-Android.zip ER-Maker-Android.apk"
+          if [ "$SKIP_ARM" = "true" ]; then
+            echo "::warning::Release SENZA lo zip Apple Silicon (scelta manuale). Per completarla piu' tardi: Run workflow scegliendo il tag della release."
+          else
+            NEEDED="$NEEDED ER-Maker-macOS-AppleSilicon.zip"
+          fi
+          for f in $NEEDED; do
             [ -s "release-files/$f" ] || { echo "::error::Manca $f"; exit 1; }
           done
       - name: Impronte SHA-256 (SHA256SUMS.txt)
@@ -289,7 +414,8 @@ jobs:
             echo "La Release $TAG esiste gia': sostituisco i file."
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            ARGS=(--title "ER-Maker $TAG" --verify-tag)
+            # --target: se il tag non esiste (Run workflow con la versione scritta a mano) lo crea GitHub su questo commit
+            ARGS=(--title "ER-Maker $TAG" --target "$GITHUB_SHA")
             if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
             if [ -f "release-notes/$TAG.md" ]; then
               echo "Note della release: release-notes/$TAG.md"
@@ -305,7 +431,7 @@ jobs:
   web:
     name: Sito web (GitHub Pages)
     # solo per le release stabili e solo se hai attivato la variabile DEPLOY_WEB = true (Settings > Variables)
-    if: needs.prepare.outputs.is_tag == 'true' && needs.prepare.outputs.prerelease == 'false' && vars.DEPLOY_WEB == 'true'
+    if: needs.prepare.outputs.is_release == 'true' && needs.prepare.outputs.prerelease == 'false' && vars.DEPLOY_WEB == 'true'
     needs: [prepare, release]
     runs-on: ubuntu-latest
     timeout-minutes: 10

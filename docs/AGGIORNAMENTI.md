@@ -5,7 +5,7 @@ Tutto parte da un'unica cosa: **il tag di versione** (`v3.0.1`) che crei su GitH
 controllano la Release per sapere se esiste una versione più nuova.
 
 ```
-git tag v3.0.1  →  git push origin v3.0.1
+«Run workflow» con la versione 3.0.1   (oppure: git tag v3.0.1 + git push)
                          │
         GitHub Actions: prepare (legge la versione dal tag)
                          │
@@ -21,18 +21,38 @@ git tag v3.0.1  →  git push origin v3.0.1
    «Aggiorna ora»   «Aggiorna ora»           version.json + sw.js con la nuova versione
 ```
 
-## Come fare una release
+## Come fare una release (tutto da GitHub, senza comandi sul tuo PC)
 
-1. (facoltativo) scrivi le note in `release-notes/v3.0.1.md`: sono il testo che l'app mostra nella finestra «Aggiornamento disponibile».
-   Se il file non c'è, GitHub genera l'elenco delle modifiche da solo.
-2. `git tag v3.0.1` e `git push origin v3.0.1`.
-3. Aspetta il workflow (scheda *Actions*). Se tutto è verde, la Release è pubblicata e le app la vedono.
+1. **Modifica il codice** direttamente su github.com (apri il file e premi la matita, oppure premi il tasto `.` nella pagina del repository per
+   aprire l'editor completo) e salva con *Commit changes* su `main`. Se preferisci puoi lavorare in locale e fare `git push`: è uguale.
+2. *(facoltativo)* crea il file `release-notes/v3.0.2.md` (con il numero della versione nuova): è il testo che le app mostrano nella finestra
+   «Aggiornamento disponibile». Se non c'è, GitHub genera l'elenco delle modifiche da solo.
+3. Vai su **Actions → Build e Release ER-Maker → Run workflow**, scrivi la **versione** (es. `3.0.2`) e premi *Run workflow*.
+4. Aspetta circa 30 minuti. Il workflow, nell'ordine: prova il codice (test) → costruisce Windows, Linux, macOS ×2 e Android in parallelo →
+   prova le app costruite → **crea da solo il tag `v3.0.2` e la Release** con tutti i file.
+5. Fine: le app installate si accorgono della versione nuova (al prossimo avvio, o entro 6 ore) e propongono **Aggiorna ora**.
+   Se hai attivato il sito (sezione «Sito web»), anche la versione web si aggiorna.
 
-* Formato del tag: `vMAJOR.MINOR.PATCH` (minor e patch < 1000). Esempi: `v3.0.1`, `v3.1.0`, `v4.0.0-beta.1`.
-* Un tag **con suffisso** (`-beta.1`) diventa una *pre-release*: GitHub non la considera «latest» e **le app non la propongono**.
-* Sbagliato qualcosa? Cancella il tag e la Release su GitHub, correggi e ricrea il tag (stesso numero o successivo).
-  **Non riusare mai** un numero già installato da qualcuno con file diversi: chi ha quella versione non vedrebbe l'aggiornamento.
-* «Run workflow» a mano (senza tag) costruisce e prova tutto ma **non pubblica nulla**.
+* **Solo prova:** *Run workflow* con la versione **vuota** costruisce e controlla tutto ma **non pubblica nulla**. Conviene farlo dopo modifiche grosse.
+* **Con i comandi git** (alternativa): `git tag v3.0.2` e `git push origin v3.0.2` fanno la stessa cosa.
+* Formato: `MAJOR.MINOR.PATCH` (minor e patch < 1000): `3.0.2`, `3.1.0`, `4.0.0`. Con suffisso (`3.1.0-beta.1`) è una *pre-release*:
+  GitHub non la considera «latest» e **le app non la propongono**.
+* Il numero deve essere **sempre nuovo**: il workflow rifiuta una versione il cui tag esiste già. Se sbagli, cancella tag e Release su GitHub e rifai.
+* Quanto cambiare il numero: `3.0.1` → correzioni piccole · `3.1.0` → funzioni nuove · `4.0.0` → cambiamenti grandi.
+
+## Se un job diventa rosso
+
+Apri l'esecuzione in *Actions*, clicca il job rosso e leggi l'ultimo messaggio. I casi più frequenti:
+
+| Messaggio | Cosa fare |
+|---|---|
+| **«The job was not acquired by Runner of type hosted even after multiple attempts»** (di solito *macOS Apple Silicon*) | **Non è un errore del progetto**: GitHub non ha runner Mac Apple Silicon liberi (capienza). Il workflow riprova da solo su un altro gruppo di runner (`macos-26`). Se anche quello fallisce: nella pagina dell'esecuzione premi **Re-run failed jobs** (rifà solo i job rossi, i file già costruiti restano). Se hai fretta: *Run workflow* con la spunta **Salta Apple Silicon**; la release esce senza lo zip Apple Silicon e la completi dopo con *Run workflow* scegliendo come ramo il **tag** della release (versione vuota). |
+| *Test* rosso | Un test della logica è fallito: nessuna build parte. Apri il job per vedere quale. |
+| *Android*: «Manca la chiave di firma» | Mancano i Secrets (sezione «Chiave di firma»). |
+| «Prova versione e collegamento» rosso | L'app impacchettata non si collega a GitHub: controlla `jdk.crypto.ec` in `build.gradle`. |
+| «Il tag v… esiste già» | Usa una versione nuova. |
+
+Note: `macos-14` è stato dismesso il 2 novembre 2026: i runner Apple Silicon validi sono `macos-15` e `macos-26` (`macos-latest` = `macos-26`).
 
 ## File della Release (nomi fissi, usati dagli aggiornamenti)
 
