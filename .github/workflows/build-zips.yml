@@ -386,10 +386,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v8
-        with:
-          path: release-files
-          merge-multiple: true
+      - name: Scarica gli artefatti della build (senza decomprimere gli zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-files
+          gh run download "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" --dir temp-artifacts
+          find temp-artifacts -type f \( -name "ER-Maker-*.zip" -o -name "ER-Maker-*.apk" \) -exec mv {} release-files/ \;
+          rm -rf temp-artifacts
       - name: "Controllo dei file (nomi esatti, li usano gli aggiornamenti automatici)"
         env:
           SKIP_ARM: ${{ inputs.senza_apple_silicon }}
