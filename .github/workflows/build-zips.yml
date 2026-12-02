@@ -383,6 +383,8 @@ jobs:
         with:
           path: release-files
           merge-multiple: true
+      - name: Debug file scaricati
+        run: find . -maxdepth 3 -not -path '*/.*'
       - name: "Controllo dei file (nomi esatti, li usano gli aggiornamenti automatici)"
         env:
           SKIP_ARM: ${{ inputs.senza_apple_silicon }}
