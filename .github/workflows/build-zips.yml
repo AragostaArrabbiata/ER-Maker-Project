@@ -160,7 +160,6 @@ jobs:
         with:
           name: ER-Maker-Windows
           path: dist/ER-Maker-Windows.zip
-          archive: false
           if-no-files-found: error
 
   # ------------------------------------------------------------------ Linux
@@ -187,7 +186,6 @@ jobs:
         with:
           name: ER-Maker-Linux
           path: dist/ER-Maker-Linux.zip
-          archive: false
           if-no-files-found: error
 
   # ------------------------------------------------------------------ macOS
@@ -230,7 +228,6 @@ jobs:
         with:
           name: ER-Maker-macOS
           path: dist/ER-Maker-macOS.zip
-          archive: false
           if-no-files-found: error
 
   macos-arm:
@@ -270,7 +267,6 @@ jobs:
         with:
           name: ER-Maker-macOS-AppleSilicon
           path: dist/ER-Maker-macOS-AppleSilicon.zip
-          archive: false
           if-no-files-found: error
 
   macos-arm-retry:
@@ -310,7 +306,6 @@ jobs:
         with:
           name: ER-Maker-macOS-AppleSilicon
           path: dist/ER-Maker-macOS-AppleSilicon.zip
-          archive: false
           if-no-files-found: error
 
   # ------------------------------------------------------------------ Android
@@ -361,13 +356,11 @@ jobs:
         with:
           name: ER-Maker-Android-zip
           path: dist/ER-Maker-Android.zip
-          archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: ER-Maker-Android-apk
           path: dist/ER-Maker-Android.apk
-          archive: false
           if-no-files-found: error
 
   # ------------------------------------------------------------------ Release
@@ -386,14 +379,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
-      - name: Scarica gli artefatti della build (senza decomprimere gli zip)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p release-files
-          gh run download "${{ github.run_id }}" --repo "$GITHUB_REPOSITORY" --dir temp-artifacts
-          find temp-artifacts -type f \( -name "ER-Maker-*.zip" -o -name "ER-Maker-*.apk" \) -exec mv {} release-files/ \;
-          rm -rf temp-artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-files
+          merge-multiple: true
       - name: "Controllo dei file (nomi esatti, li usano gli aggiornamenti automatici)"
         env:
           SKIP_ARM: ${{ inputs.senza_apple_silicon }}
