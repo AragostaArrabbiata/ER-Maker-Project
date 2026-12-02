@@ -158,6 +158,7 @@ jobs:
           if (-not (Select-String -Path $out -Pattern '^RESULT=OK' -Quiet)) { throw 'L app impacchettata non riesce a collegarsi a GitHub (HTTPS): controlla jdk.crypto.ec in build.gradle' }
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-Windows
           path: dist/ER-Maker-Windows.zip
           archive: false
           if-no-files-found: error
@@ -184,6 +185,7 @@ jobs:
         run: sh scripts/update-selftest.sh build/jpackage/ER-Maker/bin/ER-Maker "$ERM_VERSION"
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-Linux
           path: dist/ER-Maker-Linux.zip
           archive: false
           if-no-files-found: error
@@ -226,6 +228,7 @@ jobs:
           ls -lh dist
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-macOS
           path: dist/ER-Maker-macOS.zip
           archive: false
           if-no-files-found: error
@@ -265,6 +268,7 @@ jobs:
           ls -lh dist
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-macOS-AppleSilicon
           path: dist/ER-Maker-macOS-AppleSilicon.zip
           archive: false
           if-no-files-found: error
@@ -304,6 +308,7 @@ jobs:
           ls -lh dist
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-macOS-AppleSilicon
           path: dist/ER-Maker-macOS-AppleSilicon.zip
           archive: false
           if-no-files-found: error
@@ -354,11 +359,13 @@ jobs:
           "$BT/apksigner" verify --print-certs dist/ER-Maker-Android.apk | grep -E "certificate (DN|SHA-256)"
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-Android-zip
           path: dist/ER-Maker-Android.zip
           archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
+          name: ER-Maker-Android-apk
           path: dist/ER-Maker-Android.apk
           archive: false
           if-no-files-found: error
@@ -395,7 +402,17 @@ jobs:
             NEEDED="$NEEDED ER-Maker-macOS-AppleSilicon.zip"
           fi
           for f in $NEEDED; do
-            [ -s "release-files/$f" ] || { echo "::error::Manca $f"; exit 1; }
+            found=""
+            for actual in release-files/*; do
+              if [ "$(basename "$actual" | tr '[:upper:]' '[:lower:]')" = "$(echo "$f" | tr '[:upper:]' '[:lower:]')" ]; then
+                found="$actual"
+                if [ "$(basename "$actual")" != "$f" ]; then
+                  mv "$actual" "release-files/$f"
+                fi
+                break
+              fi
+            done
+            [ -n "$found" ] && [ -s "release-files/$f" ] || { echo "::error::Manca $f"; exit 1; }
           done
       - name: Impronte SHA-256 (SHA256SUMS.txt)
         working-directory: release-files
