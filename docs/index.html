@@ -858,7 +858,7 @@ if(document.fonts&&document.fonts.load){Promise.all(['400 12px Inter','500 12px 
      caricamento. Intanto il service worker (sw.js) scarica i file nuovi in background.
    - Android (APK): controllo e download sono fatti dal codice nativo (AndroidBridge) che legge le Release di GitHub e
      avvia l'installer di sistema; qui si mostra solo il popup. I dati restano (localStorage e' dell'app). */
-const APP_VERSION='1.2.1',APP_REPO='AragostaArrabbiata/ER-Maker-Project';
+const APP_VERSION='1.2.2',APP_REPO='AragostaArrabbiata/ER-Maker-Project';
 const REPO=/^__/.test(APP_REPO)?'AragostaArrabbiata/ER-Maker':APP_REPO;
 const UPD=(()=>{
   const android=!!window.AndroidBridge,stamped=!/^__/.test(APP_VERSION);
