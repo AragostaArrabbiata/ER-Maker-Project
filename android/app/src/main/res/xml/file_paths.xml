@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cartella dove l'app scarica gli aggiornamenti (.apk): FileProvider la rende leggibile all'installer di Android. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

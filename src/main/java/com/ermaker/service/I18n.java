@@ -67,6 +67,11 @@ public final class I18n {
         return Bindings.createStringBinding(() -> get(key).toUpperCase(LOCALE.get()), LOCALE);
     }
 
+    /** Come {@link #bind(String)} ma con parametri ({0}, {1}...). */
+    public static StringBinding bindFormat(String key, Object... args) {
+        return Bindings.createStringBinding(() -> format(key, args), LOCALE);
+    }
+
     /** Binding che si aggiorna al cambio lingua. */
     public static StringBinding bind(String key) {
         return Bindings.createStringBinding(() -> get(key), LOCALE);

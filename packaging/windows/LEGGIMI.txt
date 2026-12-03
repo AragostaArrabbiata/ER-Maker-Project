@@ -19,3 +19,9 @@ DISINSTALLAZIONE
     - %APPDATA%\ER-Maker
     - Documenti\ER-Maker   (progetti ed esportazioni: NON si recuperano!)
   Prima di disinstallare copia altrove i progetti che vuoi conservare.
+
+AGGIORNAMENTI
+ER-Maker controlla da solo se esiste una versione piu' nuova (GitHub Releases) e propone "Aggiorna ora":
+scarica, installa e si riapre da solo. Per poterlo fare la cartella ER-Maker deve stare in un posto dove puoi scrivere
+(Documenti, Desktop, C:\Utenti\...): NON in C:\Programmi. I tuoi progetti e le impostazioni non vengono toccati.
+Si puo' disattivare in Impostazioni > Aggiornamenti.

@@ -21,6 +21,9 @@ public final class Settings {
     private int autosaveMinutes = 5;
     private String lastOpenDir = "";
     private String lastExportDir = "";
+    private boolean updateAuto = true;
+    private long updateLastCheck;
+    private String lastRunVersion = "";
     private final List<String> recent = new ArrayList<>();
 
     public Settings(Path file) { this.file = file; }
@@ -49,6 +52,13 @@ public final class Settings {
         } catch (NumberFormatException ex) {
             autosaveMinutes = 5;
         }
+        updateAuto = Boolean.parseBoolean(p.getProperty("update.auto", "true"));
+        try {
+            updateLastCheck = Long.parseLong(p.getProperty("update.lastCheck", "0").trim());
+        } catch (NumberFormatException ex) {
+            updateLastCheck = 0;
+        }
+        lastRunVersion = p.getProperty("app.lastVersion", "");
         lastOpenDir = p.getProperty("dir.open", "");
         lastExportDir = p.getProperty("dir.export", "");
         recent.clear();
@@ -64,6 +74,9 @@ public final class Settings {
         p.setProperty("language", language);
         p.setProperty("autosave.enabled", Boolean.toString(autosaveEnabled));
         p.setProperty("autosave.minutes", Integer.toString(autosaveMinutes));
+        p.setProperty("update.auto", Boolean.toString(updateAuto));
+        p.setProperty("update.lastCheck", Long.toString(updateLastCheck));
+        p.setProperty("app.lastVersion", lastRunVersion);
         p.setProperty("dir.open", lastOpenDir);
         p.setProperty("dir.export", lastExportDir);
         for (int i = 0; i < recent.size(); i++) p.setProperty("recent." + i, recent.get(i));
@@ -91,6 +104,15 @@ public final class Settings {
     public void setAutosaveEnabled(boolean v) { autosaveEnabled = v; }
     public int getAutosaveMinutes() { return autosaveMinutes; }
     public void setAutosaveMinutes(int m) { autosaveMinutes = normalizeMinutes(m); }
+    /** Controllo automatico degli aggiornamenti all'avvio e ogni poche ore. */
+    public boolean isUpdateAuto() { return updateAuto; }
+    public void setUpdateAuto(boolean v) { updateAuto = v; }
+    /** Ultimo controllo eseguito (millisecondi dal 1970), per non interrogare GitHub a ogni avvio. */
+    public long getUpdateLastCheck() { return updateLastCheck; }
+    public void setUpdateLastCheck(long t) { updateLastCheck = t; }
+    /** Versione con cui l'app e' stata avviata l'ultima volta (serve a mostrare "aggiornato alla versione X"). */
+    public String getLastRunVersion() { return lastRunVersion; }
+    public void setLastRunVersion(String v) { lastRunVersion = v == null ? "" : v; }
     public String getLastOpenDir() { return lastOpenDir; }
     public void setLastOpenDir(String d) { lastOpenDir = d == null ? "" : d; }
     public String getLastExportDir() { return lastExportDir; }

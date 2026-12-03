@@ -18,3 +18,10 @@ DISINSTALLAZIONE
   Android elimina l'app e tutti i suoi dati interni (salvataggio automatico compreso).
   I file .erm / .svg / .png che hai salvato tu restano dove li hai messi: cancellali dall'app "File"
   se non ti servono piu'.
+
+AGGIORNAMENTI
+All'avvio ER-Maker controlla se c'e' una versione piu' nuova su GitHub e mostra "Aggiorna ora". Toccalo: l'app scarica
+il nuovo file, apre l'installer di Android e conserva i tuoi dati. La prima volta Android chiede di consentire a ER-Maker
+di installare app: attiva il permesso e torna indietro. Dopo l'installazione tocca "Apri".
+Gli aggiornamenti funzionano solo tra versioni firmate con la stessa chiave: se l'installer dice che l'app e' in conflitto,
+esporta i progetti, disinstalla ER-Maker e installa di nuovo l'ultimo file.

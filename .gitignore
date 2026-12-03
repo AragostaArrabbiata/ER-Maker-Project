@@ -6,3 +6,11 @@ dist/
 .idea/
 *.iml
 out/
+# chiavi di firma e file locali
+*.jks
+*.keystore
+local.properties
+selftest.txt
+# NB: docs/downloads/ (gli zip offerti dal sito) NON va ignorata: la riempie il workflow a ogni release e li committa lui.
+# copia generata da Gradle (task syncWeb) a ogni build: la fonte e' docs/index.html (la pagina del sito)
+android/app/src/main/assets/index.html

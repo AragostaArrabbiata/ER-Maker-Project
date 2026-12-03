@@ -5,7 +5,21 @@ plugins {
 }
 
 group = 'com.ermaker'
-version = '3.0.0'
+
+// ---------------------------------------------------------------------------
+// VERSIONE: l'unica fonte e' il tag della Release (v3.0.1). Il workflow di GitHub Actions la passa con la variabile
+// ERM_VERSION; per le build in locale vale 'appVersion' di gradle.properties (oppure -PappVersion=3.0.1).
+// Da qui finisce ovunque serva: nome del jar, versione di jpackage, file version.properties letto dall'app
+// (AppInfo) per confrontarsi con l'ultima Release.
+// ---------------------------------------------------------------------------
+def rawVersion = (System.getenv('ERM_VERSION') ?: findProperty('appVersion') ?: '3.0.0').toString().trim()
+if (rawVersion.startsWith('v') || rawVersion.startsWith('V')) rawVersion = rawVersion.substring(1)
+if (!(rawVersion ==~ /\d+(\.\d+)*(-[0-9A-Za-z.-]+)?/)) throw new GradleException("Versione non valida: '${rawVersion}' (atteso 3.0.1 oppure v3.0.1)")
+version = rawVersion
+// jpackage accetta solo numeri (3.0.1): un suffisso come -beta.1 va tolto
+def packageVersion = rawVersion.replaceFirst(/^(\d+(\.\d+){0,2}).*$/, '$1')
+// repository delle Release da cui l'app si aggiorna (in GitHub Actions: quello che sta eseguendo il workflow)
+def githubRepo = (System.getenv('ERM_REPO') ?: findProperty('githubRepo') ?: 'AragostaArrabbiata/ER-Maker').toString().trim()
 
 repositories {
     mavenCentral()
@@ -14,6 +28,12 @@ repositories {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 17          // il codice e' compatibile con JDK 17+ (consigliato JDK 21)
+}
+
+processResources {
+    inputs.property('appVersion', rawVersion)
+    inputs.property('githubRepo', githubRepo)
+    filesMatching('version.properties') { expand(appVersion: rawVersion, githubRepo: githubRepo) }
 }
 
 // JavaFX: unica dipendenza esterna (nessuna libreria JSON/XML di terzi)
@@ -40,7 +60,8 @@ def isMac     = org.gradle.internal.os.OperatingSystem.current().isMacOsX()
 // Installer con procedura guidata + disinstallatore (consigliato): packaging/ER-Maker.iss (Inno Setup)
 // ---------------------------------------------------------------------------
 jlink {
-    options = ['--strip-debug', '--no-header-files', '--no-man-pages']
+    // jdk.crypto.ec: senza questo modulo il runtime ridotto non sa fare HTTPS verso GitHub (e quindi niente aggiornamenti)
+    options = ['--strip-debug', '--no-header-files', '--no-man-pages', '--add-modules', 'jdk.crypto.ec']
     launcher {
         name = 'ER-Maker'
         jvmArgs = ['-Dfile.encoding=UTF-8']
@@ -48,7 +69,7 @@ jlink {
     jpackage {
         imageName     = 'ER-Maker'
         installerName = 'ER-Maker-Setup'
-        appVersion    = project.version.toString()
+        appVersion    = packageVersion
         vendor        = 'ER-Maker'
         if (isWindows) {
             installerType = 'exe'

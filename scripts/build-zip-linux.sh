@@ -1,7 +1,8 @@
 #!/bin/sh
 # Crea dist/ER-Maker-Linux.zip: app Linux con runtime Java incluso + file di disinstallazione.
 # Va eseguito SU LINUX (il runtime Java e JavaFX sono quelli della piattaforma su cui si costruisce).
-cd "$(dirname "$0")" || exit 1
+# gli script stanno in scripts/: si lavora dalla cartella principale del progetto (dove ci sono tools/, packaging/, build/, dist/)
+cd "$(dirname "$0")/.." || exit 1
 echo "=============================================="
 echo "  ER-Maker - Creazione dist/ER-Maker-Linux.zip"
 echo "=============================================="

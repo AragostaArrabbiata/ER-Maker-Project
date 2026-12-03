@@ -19,3 +19,8 @@ DISINSTALLAZIONE
     - ~/.config/er-maker
     - ~/Documents/ER-Maker   (progetti ed esportazioni: NON si recuperano!)
   Senza domande:  sh ER-Maker/Disinstalla-ER-Maker.sh --yes
+
+AGGIORNAMENTI
+ER-Maker controlla da solo se esiste una versione piu' nuova (GitHub Releases) e propone "Aggiorna ora":
+scarica, installa e si riapre da solo. La cartella ER-Maker deve stare in un posto dove puoi scrivere (la tua home, non /opt).
+I tuoi progetti e le impostazioni non vengono toccati. Si puo' disattivare in Impostazioni > Aggiornamenti.
