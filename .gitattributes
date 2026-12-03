@@ -18,5 +18,6 @@
 *.png      binary
 *.jar      binary
 *.zip      binary
+*.apk      binary
 *.ttf      binary
 *.woff2    binary

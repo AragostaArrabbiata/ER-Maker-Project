@@ -11,7 +11,6 @@ out/
 *.keystore
 local.properties
 selftest.txt
-# gli zip stanno nelle GitHub Releases, non piu' nel sito
-web/downloads/
-# copia generata da Gradle (task syncWeb) a ogni build: la fonte e' web/index.html
+# NB: docs/downloads/ (gli zip offerti dal sito) NON va ignorata: la riempie il workflow a ogni release e li committa lui.
+# copia generata da Gradle (task syncWeb) a ogni build: la fonte e' docs/index.html (la pagina del sito)
 android/app/src/main/assets/index.html

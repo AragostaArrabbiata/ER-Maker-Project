@@ -1,10 +1,13 @@
-# ER-Maker - prova il codice, costruisce gli zip, li pubblica nelle GitHub Releases e (opzionale) aggiorna il sito web.
+# ER-Maker - prova il codice, costruisce gli zip, li pubblica nelle GitHub Releases e aggiorna da solo il sito web (docs/).
 #
 # COME SI FA UNA RELEASE (tutto dal sito di GitHub, senza comandi sul tuo PC)
 #   1. (facoltativo) scrivi le note in release-notes/v3.0.2.md: sono il testo che le app mostrano nella finestra di aggiornamento.
 #   2. Scheda "Actions" > "Build e Release ER-Maker" > "Run workflow" > scrivi la versione (es. 3.0.2) > "Run workflow".
 #   3. Dopo circa 30 minuti, se e' tutto verde, GitHub crea da solo il tag v3.0.2 e la Release con tutti i file:
 #      le app si accorgono della versione nuova e propongono "Aggiorna ora".
+#      Subito dopo il job "Sito web" copia gli stessi file in docs/downloads/, scrive la versione in docs/index.html, docs/sw.js e
+#      docs/version.json e fa il commit sul ramo principale: il sito (GitHub Pages) offre i file nuovi e mostra l'avviso
+#      "Nuovo aggiornamento" con il pulsante OK a chi lo sta usando. Non devi caricare nulla a mano.
 #   Alternativa per chi usa git:   git tag v3.0.2   e   git push origin v3.0.2   (stesso risultato).
 #   "Run workflow" lasciando la versione VUOTA = solo prova: costruisce e controlla tutto ma non pubblica nulla.
 #   Un numero con suffisso (3.1.0-beta.1) crea una pre-release: le app NON la propongono come aggiornamento.
@@ -25,7 +28,10 @@
 # SERVE UNA VOLTA SOLA (vedi docs/AGGIORNAMENTI.md)
 #   - Secrets del repository per firmare l'app Android: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 #     ANDROID_KEY_ALIAS (e, se diversa, ANDROID_KEY_PASSWORD). Senza, la release Android viene fermata.
-#   - (facoltativo) sito web su GitHub Pages: Settings > Pages > Source = "GitHub Actions" e variabile DEPLOY_WEB = true.
+#   - sito web: Settings > Pages > Source = "Deploy from a branch", ramo principale (main), cartella /docs (e' gia' cosi' se il sito
+#     funziona). Per NON aggiornare il sito a ogni release: Settings > Secrets and variables > Actions > Variables > DEPLOY_WEB = false.
+#   - se il ramo principale e' protetto (richiede pull request) il job "Sito web" non puo' fare il commit: consenti ai bot
+#     (Settings > Branches > regola del ramo > "Allow specified actors to bypass") oppure disattiva il job con DEPLOY_WEB = false.
 
 name: Build e Release ER-Maker
 
@@ -352,6 +358,10 @@ jobs:
           "$BT/aapt2" dump badging dist/ER-Maker-Android.apk | grep -E "^package:"
           "$BT/aapt2" dump badging dist/ER-Maker-Android.apk | grep -q "versionName='$ERM_VERSION'" || { echo "::error::La versione dell'apk non e' $ERM_VERSION"; exit 1; }
           "$BT/apksigner" verify --print-certs dist/ER-Maker-Android.apk | grep -E "certificate (DN|SHA-256)"
+          # la pagina dell'app (copiata da docs/index.html) deve stare nell'apk: se manca Android mostra "net::ERR_FILE_NOT_FOUND" all'avvio
+          unzip -l dist/ER-Maker-Android.apk | grep -E "assets/index.html" || { echo "::error::L'apk non contiene assets/index.html (copiato da docs/index.html): l'app non partirebbe"; exit 1; }
+          SIZE=$(unzip -l dist/ER-Maker-Android.apk | awk '/assets\/index.html/ {print $1}')
+          [ "${SIZE:-0}" -gt 50000 ] || { echo "::error::assets/index.html nell'apk e' troppo piccolo ($SIZE byte)"; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: ER-Maker-Android-zip
@@ -439,34 +449,92 @@ jobs:
             gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" "${ARGS[@]}"
           fi
 
-  # ------------------------------------------------------------------ Sito web (facoltativo)
+  # ------------------------------------------------------------------ Sito web
+  # Il sito e' la cartella docs/ servita da GitHub Pages ("Deploy from a branch"). Dopo la Release questo job:
+  #   1. scarica dalla Release gli stessi file (zip dei sistemi + apk) e li mette in docs/downloads/ (al posto di quelli vecchi);
+  #   2. scrive la versione in docs/index.html, docs/sw.js e docs/version.json (scripts/stamp-web.sh): la pagina aperta
+  #      (anche installata come app) legge version.json e mostra "Nuovo aggiornamento" con il pulsante OK;
+  #   3. fa il commit sul ramo principale; GitHub Pages ripubblica da solo il sito in 1-2 minuti.
   web:
-    name: Sito web (GitHub Pages)
-    # solo per le release stabili e solo se hai attivato la variabile DEPLOY_WEB = true (Settings > Variables)
-    if: needs.prepare.outputs.is_release == 'true' && needs.prepare.outputs.prerelease == 'false' && vars.DEPLOY_WEB == 'true'
+    name: Sito web (docs/ e docs/downloads)
     needs: [prepare, release]
+    # solo per le release stabili (le pre-release non toccano il sito) e solo se la Release e' stata pubblicata
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success' && needs.prepare.outputs.is_release == 'true'
+      && needs.prepare.outputs.prerelease == 'false' && vars.DEPLOY_WEB != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
+    concurrency:
+      group: aggiorna-sito
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@v6
-      - name: Scrive la versione nella pagina web, nel service worker e in version.json
-        run: sh scripts/stamp-web.sh "${{ needs.prepare.outputs.version }}" "$GITHUB_REPOSITORY"
-      - name: Prepara i file del sito
-        run: |
-          mkdir _site
-          cp -R web/. _site/
-          rm -rf _site/downloads                 # gli zip stanno nelle Release, non nel sito
-          ls -la _site
-      - uses: actions/upload-pages-artifact@v4
         with:
-          path: _site
-      - name: Pubblica
-        id: deployment
-        uses: actions/deploy-pages@v4
+          ref: ${{ github.event.repository.default_branch }}     # il sito sta sul ramo principale, qualunque ramo/tag abbia lanciato il workflow
+      - name: Non tornare indietro (se si rifa una release vecchia il sito resta alla versione piu' recente)
+        id: guard
+        run: |
+          CUR=""
+          [ -f docs/version.json ] && CUR=$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' docs/version.json | head -1)
+          # segnaposto (__APP_VERSION__) o valore strano = sito mai timbrato: si aggiorna sempre
+          printf '%s' "$CUR" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?$' || CUR=""
+          echo "Versione attuale del sito: ${CUR:-nessuna}   -   nuova: $VERSION"
+          if [ -n "$CUR" ] && [ "$CUR" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$CUR" "$VERSION" | sort -V | tail -1)" = "$CUR" ]; then
+            echo "Il sito e' gia' alla $CUR, piu' recente di $VERSION: non lo cambio."
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Scarica dalla Release i file da offrire sul sito
+        if: steps.guard.outputs.update == 'true'
+        run: |
+          mkdir release-files
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release-files \
+            --pattern 'ER-Maker-Windows.zip' --pattern 'ER-Maker-Linux.zip' --pattern 'ER-Maker-macOS.zip' \
+            --pattern 'ER-Maker-macOS-AppleSilicon.zip' --pattern 'ER-Maker-Android.apk'
+          ls -lh release-files
+      - name: Aggiorna docs/downloads, versione e commit
+        if: steps.guard.outputs.update == 'true'
+        run: |
+          set -eu
+          rm -rf docs/downloads
+          mkdir -p docs/downloads
+          FILES=""
+          for f in ER-Maker-Windows.zip ER-Maker-Linux.zip ER-Maker-macOS.zip ER-Maker-macOS-AppleSilicon.zip ER-Maker-Android.apk; do
+            if [ -s "release-files/$f" ]; then
+              cp "release-files/$f" "docs/downloads/$f"
+              FILES="$FILES $f"
+            else
+              echo "::warning::$f non e' nella Release $TAG: sul sito il pulsante non comparira'."
+            fi
+          done
+          [ -n "$FILES" ] || { echo "::error::Nessun file scaricabile trovato nella Release $TAG"; exit 1; }
+          (cd docs/downloads && sha256sum ER-Maker-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # shellcheck disable=SC2086
+          sh scripts/stamp-web.sh "$VERSION" "$GITHUB_REPOSITORY" $FILES
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs
+          if git diff --cached --quiet; then
+            echo "Il sito e' gia' aggiornato: niente da salvare."
+            exit 0
+          fi
+          git commit -m "Sito web: versione $VERSION (aggiornamento automatico)"
+          for i in 1 2 3 4 5; do
+            if git push origin "HEAD:$BRANCH"; then
+              echo "Sito aggiornato alla versione $VERSION: GitHub Pages lo ripubblica entro un paio di minuti."
+              exit 0
+            fi
+            echo "Push non riuscito (tentativo $i/5): riprovo."
+            git pull --rebase origin "$BRANCH" || true
+            sleep $((i * 5))
+          done
+          echo "::error::Impossibile salvare il sito sul ramo $BRANCH. Se il ramo e' protetto consenti ai bot di scrivere (vedi l'inizio di questo file) oppure imposta la variabile DEPLOY_WEB = false."
+          exit 1

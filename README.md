@@ -4,7 +4,7 @@ Riscrittura in Java dell'editor di modelli Entità-Relazione `ER-Maker.html`:
 stesso layout (header 56 px, barra laterale 64 px, canvas con griglia, pannello proprietà 320 px),
 con in più file di progetto `.erm`, import/export, impostazioni, salvataggio automatico, tema chiaro/scuro,
 italiano/inglese in tempo reale, **diagrammi UML (classi)**, installer per Windows/Linux/macOS,
-versione web (`web/`) e app Android (`android/`).
+versione web (`docs/`) e app Android (`android/`).
 
 ---------------------------------------------------------------------------
 
@@ -32,7 +32,7 @@ non sono recuperabili).
 ### Zip da distribuire al pubblico (uno per sistema operativo)
 
 Ogni sistema ha il suo zip, con **un'unica cartella `ER-Maker`** dentro: app pronta (runtime Java incluso, nessuna installazione),
-file di disinstallazione e `LEGGIMI.txt`. La pagina web (`web/`) fa scegliere all'utente tra i 4.
+file di disinstallazione e `LEGGIMI.txt`. La pagina web (`docs/`) fa scegliere all'utente tra i 4.
 
 | Sistema | Si crea con (sul sistema indicato) | File in `dist/` | Dentro la cartella `ER-Maker` |
 |---|---|---|---|
@@ -65,8 +65,8 @@ ER-Maker/
 ├─ packaging/        ER-Maker.iss (installer Windows), er-maker.ico, LICENSE.txt, erm-association.properties
 │                    linux/ (Disinstalla-ER-Maker.sh)   mac/ (Disinstalla ER-Maker.command)
 │                    windows/ (Disinstalla-ER-Maker.bat)   android/   make-zip.sh   (LEGGIMI.txt in ogni cartella)
-├─ web/              index.html (versione web/PWA), manifest, sw.js (service worker), version.json
-├─ android/          progetto Android (WebView che mostra web/index.html)
+├─ docs/             index.html (versione web/PWA), manifest, sw.js (service worker), version.json
+├─ android/          progetto Android (WebView che mostra docs/index.html)
 ├─ tests/            SelfTest.java  XmlTest.java  UmlTest.java  UpdateTest.java   test della logica (senza JavaFX)
 └─ src/main/
    ├─ java/module-info.java
@@ -202,22 +202,22 @@ Si estrae e si avvia `bin/ER-Maker`. **Disinstalla** con `Disinstalla-ER-Maker.s
 Per aggiornarsi da sola l'app deve stare in una cartella scrivibile (consigliata *Applicazioni*): se macOS la avvia da una copia temporanea
 (App Translocation) il programma lo segnala e propone di scaricare la nuova versione a mano.
 
-**Web** — `web/index.html` è l'editor completo in un solo file (funzioni principali: entità, relazioni, classi UML, collegamenti,
+**Web** — `docs/index.html` è l'editor completo in un solo file (funzioni principali: entità, relazioni, classi UML, collegamenti,
 rinomina, attributi/variabili/metodi, trascinamento, zoom con rotella o pizzico a due dita, undo/redo, salvataggio automatico nel
 browser, apri/salva `.erm` compatibile con l'app desktop, export SVG/PNG). Non ha: temi scuri del disegno, import/export XML e JPG,
-ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `web/`
+ridimensionamento manuale, copia/incolla. Si pubblica su qualsiasi hosting statico (GitHub Pages, Netlify…): copia l'intera cartella `docs/`
 (oppure lascia fare al workflow: vedi `docs/AGGIORNAMENTI.md`, «Sito web»). Con HTTPS diventa installabile come app (PWA) da Chrome/Safari e
 funziona offline. Il pulsante **Scarica app** propone i file dell'**ultima Release di GitHub**
 (`https://github.com/<utente>/<repo>/releases/latest/download/ER-Maker-Windows.zip`, `-macOS.zip`, `-macOS-AppleSilicon.zip`, `-Linux.zip`, `-Android.apk`),
 mettendo per primo il sistema rilevato: gli zip non si copiano più nel sito.
 
 **Android (.apk)** — `sh scripts/build-apk.sh` crea `dist/ER-Maker.apk` dal progetto `android/` (WebView che mostra
-`web/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). L'interfaccia è la
+`docs/index.html`, copiata a ogni build, con salvataggio/apertura file tramite il selettore di Android). L'interfaccia è la
 stessa dell'app desktop (barra in alto, barra laterale, pannello proprietà, tema chiaro/scuro); le Impostazioni contengono solo
 **lingua** e **tema chiaro/scuro**. Servono JDK 17+, Android SDK (piattaforma 34 + build-tools) e internet.
 **Firma:** Android aggiorna un'app solo se il nuovo apk è firmato con la **stessa chiave** di quello installato. Le release di GitHub sono firmate con la
 chiave salvata nei Secrets del repository (vedi `docs/AGGIORNAMENTI.md`); una build in locale senza chiave usa quella di debug e non si aggiorna con le release.
-Senza Android SDK: pubblica `web/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.
+Senza Android SDK: pubblica `docs/` su HTTPS e genera l'apk gratis con https://www.pwabuilder.com. L'app JavaFX non può girare su Android.
 
 ---------------------------------------------------------------------------
 

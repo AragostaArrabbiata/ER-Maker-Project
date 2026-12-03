@@ -17,8 +17,9 @@ controllano la Release per sapere se esiste una versione più nuova.
                          │                       (+ note di rilascio)
         ┌────────────────┼──────────────────────────┐
         ▼                ▼                          ▼
-   App desktop      App Android              Sito web (GitHub Pages, facoltativo)
-   «Aggiorna ora»   «Aggiorna ora»           version.json + sw.js con la nuova versione
+   App desktop      App Android              Sito web (GitHub Pages, cartella docs/)
+   «Aggiorna ora»   «Aggiorna ora»           job «Sito web»: docs/downloads/ + version.json + sw.js + index.html
+                                             con la nuova versione, commit automatico sul ramo principale
 ```
 
 ## Come fare una release (tutto da GitHub, senza comandi sul tuo PC)
@@ -30,8 +31,8 @@ controllano la Release per sapere se esiste una versione più nuova.
 3. Vai su **Actions → Build e Release ER-Maker → Run workflow**, scrivi la **versione** (es. `3.0.2`) e premi *Run workflow*.
 4. Aspetta circa 30 minuti. Il workflow, nell'ordine: prova il codice (test) → costruisce Windows, Linux, macOS ×2 e Android in parallelo →
    prova le app costruite → **crea da solo il tag `v3.0.2` e la Release** con tutti i file.
-5. Fine: le app installate si accorgono della versione nuova (al prossimo avvio, o entro 6 ore) e propongono **Aggiorna ora**.
-   Se hai attivato il sito (sezione «Sito web»), anche la versione web si aggiorna.
+5. Fine: le app installate si accorgono della versione nuova (**ad ogni avvio**, quando si torna nell'app dopo mezz'ora e comunque ogni poche ore)
+   e propongono **Aggiorna ora**. Subito dopo il job **Sito web** aggiorna da solo il sito (vedi sotto): niente da caricare a mano.
 
 * **Solo prova:** *Run workflow* con la versione **vuota** costruisce e controlla tutto ma **non pubblica nulla**. Conviene farlo dopo modifiche grosse.
 * **Con i comandi git** (alternativa): `git tag v3.0.2` e `git push origin v3.0.2` fanno la stessa cosa.
@@ -98,21 +99,30 @@ Note: `macos-14` è stato dismesso il 2 novembre 2026: i runner Apple Silicon va
 
 Obiettivo: **mai perdere il lavoro** per un ricaricamento a sorpresa.
 
-* Il workflow scrive la versione in `web/index.html`, `web/sw.js` e `web/version.json` (`scripts/stamp-web.sh`) e pubblica il sito.
+* Dopo la Release il job **Sito web** del workflow: scarica dalla Release gli stessi file (4 zip + apk) e li mette in `docs/downloads/`
+  (al posto dei vecchi), scrive la versione in `docs/index.html`, `docs/sw.js` e `docs/version.json` (`scripts/stamp-web.sh`) e fa un commit
+  automatico («Sito web: versione X») sul ramo principale. GitHub Pages ripubblica il sito da solo in 1-2 minuti.
+  Se il sito è già a una versione più recente (rifai una release vecchia) non lo cambia.
 * Il **service worker** (`sw.js`) cambia a ogni release: il browser lo scarica da solo e prepara la nuova versione **in background**.
   Non ricarica mai la pagina (nessun `controllerchange → reload`) e non toglie la cache a chi sta lavorando.
-* La pagina controlla `version.json` (senza cache) dopo 20 secondi, poi ogni 30 minuti e quando si torna sulla scheda. Se è più nuovo
-  compare in basso a sinistra un **avviso discreto**: *«È disponibile la versione X · Aggiorna · Più tardi»*.
-  **Aggiorna** conferma il campo in modifica, **salva il disegno in `localStorage`** (la stessa chiave dell'autosalvataggio) e ricarica.
+* La pagina (anche installata come app) controlla `version.json` (senza cache) dopo 4 secondi, poi ogni 30 minuti, quando si torna sulla scheda
+  e quando torna la rete. Se è più nuovo compare il messaggio **«Nuovo aggiornamento — È disponibile la nuova versione X»** con il pulsante **OK**.
+  **OK** conferma il campo in modifica, **salva il disegno in `localStorage`** (la stessa chiave dell'autosalvataggio) e ricarica con la versione nuova.
+  Se chiudi il messaggio senza premere OK resta in basso a sinistra un promemoria («Aggiorna · Più tardi»).
   Chi non fa nulla riceve la versione nuova **da solo al prossimo caricamento** della pagina (le navigazioni vanno prima in rete).
 * Offline funziona con l'ultima versione già vista.
-* Il pulsante **Scarica app** punta a `releases/latest/download/<file>` dell'ultima Release: non si copiano più zip nel sito
-  (la cartella `web/downloads/` si può cancellare).
+* Il pulsante **Scarica app** offre i file di `docs/downloads/` (quelli elencati in `version.json`, quindi sempre quelli dell'ultima release);
+  se `version.json` non c'è (prove in locale) usa `releases/latest/download/<file>` di GitHub. In fondo c'è il link a tutte le versioni su GitHub.
+* Ogni release aggiunge in git circa 130 MB (gli zip nuovi; i vecchi restano nella storia). Un file non può superare 100 MB (limite di GitHub) e il
+  sito pubblicato 1 GB. Se il repository diventa troppo grande: *Settings → Pages → Source = GitHub Actions* e dimmelo, passo il sito a una
+  pubblicazione che non salva gli zip nel repository.
 
 ### Android (APK da GitHub)
 
-* All'avvio (3,5 s dopo) e se l'app resta aperta oltre 6 ore, il codice nativo legge l'ultima Release e confronta `versionName`.
-* Se c'è una versione nuova: **popup** con le note e **Aggiorna ora**.
+* All'avvio (3,5 s dopo), ogni volta che si **torna nell'app** dopo almeno 30 minuti e comunque ogni ora mentre è aperta, il codice nativo legge l'ultima Release e
+  confronta `versionName`.
+* Se c'è una versione nuova: **popup «Aggiornamento disponibile»** con versione installata → nuova, note, **link «Vedi su GitHub»** e **Aggiorna ora**.
+  Con *Più tardi* resta un promemoria in basso; il popup completo ricompare per ogni versione nuova.
 * **Aggiorna ora:** se Android non ha ancora consentito a ER-Maker di «installare app sconosciute», apre la schermata giusta (una volta sola) e
   chiede di riprovare. Poi scarica `ER-Maker-Android.apk` **in background** con avanzamento, controlla **SHA-256, nome del pacchetto, versionCode e firma**,
   e avvia l'**installer di sistema**. Android sostituisce l'app **mantenendo i dati** (progetto salvato nel `localStorage` compreso; il lavoro viene
@@ -149,18 +159,24 @@ Per i tag il workflow si ferma con un messaggio chiaro se i Secrets mancano, inv
 > Da quel momento in poi gli aggiornamenti funzionano. (Se vuoi evitarlo per le installazioni fatte con l'apk costruito sul tuo PC,
 > puoi usare come keystore proprio il tuo `~/.android/debug.keystore`: alias `androiddebugkey`, password `android`.)
 
-### 2. Sito web su GitHub Pages (facoltativo)
+### 2. Sito web su GitHub Pages
 
-*Settings → Pages → Source = GitHub Actions*, poi *Settings → Secrets and variables → Actions → Variables → New* `DEPLOY_WEB` = `true`.
-Da quel momento ogni release stabile pubblica anche il sito, con la versione scritta nei file. Se il sito sta altrove (Netlify, ecc.), lascia stare:
-dopo ogni release esegui `sh scripts/stamp-web.sh 3.0.1 utente/repo` su una copia della cartella `web/` e pubblicala.
+*Settings → Pages → Source = Deploy from a branch → ramo `main`, cartella `/docs`* (se il sito già funziona è già così). Non serve altro: ogni release
+stabile aggiorna il sito da sola (job «Sito web»). Condizioni:
+
+* il ramo principale deve accettare i commit del workflow (se è protetto: *Settings → Branches →* regola → *Allow specified actors to bypass* → bot di GitHub Actions);
+* per **non** aggiornare il sito a ogni release: *Settings → Secrets and variables → Actions → Variables → New* `DEPLOY_WEB` = `false`;
+* le pre-release (`3.1.0-beta.1`) non toccano il sito.
+
+Se il sito sta altrove (Netlify, ecc.): dopo ogni release esegui `sh scripts/stamp-web.sh 3.0.1 utente/repo ER-Maker-Windows.zip ...` su una copia della cartella `docs/` e pubblicala.
 
 ## Verifiche automatiche (cosa ti protegge)
 
 * **Il workflow prova l'app già impacchettata** (Windows, Linux, macOS): esegue `ER-Maker --update-selftest` e pretende che riporti la versione del
   tag e riesca a collegarsi a GitHub in HTTPS. Serve perché il runtime ridotto di jlink **non include** `jdk.crypto.ec` se non glielo si chiede
   (è nelle opzioni di jlink in `build.gradle`): senza, ogni aggiornamento fallirebbe in silenzio.
-* Controllo del tag (formato), dei sei file attesi e dell'apk (`versionName` e firma con `apksigner`) prima di pubblicare.
+* Controllo del tag (formato), dei sei file attesi e dell'apk (`versionName`, firma con `apksigner` e presenza di `assets/index.html`) prima di pubblicare.
+* Gradle (`syncWeb`) **fallisce** se manca `docs/index.html`: prima la build Android finiva lo stesso e l'apk partiva con «net::ERR_FILE_NOT_FOUND».
 * `run-tests.bat` / `run-tests.sh`: `UpdateTest` verifica confronto versioni, lettura della Release (anche col limite dell'API), download,
   SHA-256, annullamento, estrazione zip (permessi, collegamenti simbolici, zip-slip) e lo script di sostituzione (percorsi con spazi e accenti, ripristino in caso di errore).
 

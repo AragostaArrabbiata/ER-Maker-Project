@@ -85,10 +85,10 @@ final class UpdateController {
         if (AppInfo.isDevBuild() || current == null) return;
         if (settings.isUpdateAuto()) {
             PauseTransition delay = new PauseTransition(Duration.seconds(4));      // dopo che l'app si e' assestata
-            delay.setOnFinished(e -> checkInBackground());
+            delay.setOnFinished(e -> runCheck(false, null));      // all'avvio SEMPRE: niente pausa minima (vedi checkInBackground)
             delay.play();
         }
-        periodic = new Timeline(new KeyFrame(Duration.hours(6), e -> { if (settings.isUpdateAuto()) checkInBackground(); }));
+        periodic = new Timeline(new KeyFrame(Duration.hours(2), e -> { if (settings.isUpdateAuto()) checkInBackground(); }));
         periodic.setCycleCount(Animation.INDEFINITE);
         periodic.play();
     }
@@ -115,6 +115,11 @@ final class UpdateController {
         runCheck(true, status);
     }
 
+    /**
+     * Controllo periodico (ogni 6 ore mentre l'app resta aperta). La pausa minima vale solo qui: se valesse anche all'avvio,
+     * chi riapre ER-Maker meno di 30 minuti dopo l'ultimo controllo (tipico: pubblichi una release e provi subito l'app)
+     * non vedrebbe mai l'avviso della versione appena uscita.
+     */
     private void checkInBackground() {
         if (System.currentTimeMillis() - settings.getUpdateLastCheck() < MIN_INTERVAL_MS && available == null) return;
         runCheck(false, null);

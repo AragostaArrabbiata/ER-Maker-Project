@@ -1,0 +1,35 @@
+COSA CONTIENE QUESTO PACCHETTO
+==============================
+Solo i file modificati. Estrai lo zip dentro la cartella che CONTIENE ER-Maker-Project (rispondi "Si' a tutto" alla richiesta di
+sovrascrivere), poi:   git add .   git commit -m "Fix aggiornamenti, Android e sito"   git push
+
+COSA ERA ROTTO E COSA E' STATO FATTO
+------------------------------------
+CAUSA PRINCIPALE: la cartella del sito si chiama docs/ (la usa GitHub Pages), ma Gradle, il workflow e stamp-web.sh cercavano ancora web/.
+  - Android: l'apk veniva costruito senza la pagina (assets/index.html non e' nel repository) -> "net::ERR_FILE_NOT_FOUND".
+    Ora Gradle copia da docs/ e la build FALLISCE se la pagina manca; il workflow controlla anche che l'apk contenga assets/index.html.
+  - Sito: il job "Sito web" non partiva mai e la pagina restava con il segnaposto __APP_VERSION__, quindi non controllava gli aggiornamenti.
+    Ora il job parte da solo a ogni release stabile: copia i file in docs/downloads/, scrive la versione in docs/ e fa il commit.
+
+1) AGGIORNAMENTI NELLE APP
+   - Desktop: finestra "Aggiornamento disponibile" con versione, note, nuovo pulsante "Vedi su GitHub" e "Aggiorna ora".
+     Bug corretto: se riaprivi l'app entro 30 minuti dall'ultimo controllo non vedeva la versione appena uscita.
+   - Android: popup con versione, note, link "Vedi su GitHub" e "Aggiorna ora"; controllo all'avvio, al ritorno nell'app (dopo 30 min) e ogni ora.
+     "Piu' tardi" lascia un promemoria; il popup ricompare per ogni versione nuova.
+3) SITO WEB: a ogni release il workflow aggiorna docs/downloads/, docs/version.json, docs/sw.js, docs/index.html.
+   La pagina (anche installata come app) mostra "Nuovo aggiornamento - versione X" con il pulsante OK (salva il lavoro e ricarica).
+   Il pulsante "Scarica app" offre i file di downloads/.
+4) ALTRI FIX: tasto Indietro di Android (chiude prima la finestra aperta), stamp-web.sh ripetibile e che non rovina il file alla seconda release,
+   protezione contro il "downgrade" del sito rifacendo una release vecchia, .gitignore/.gitattributes, documentazione (docs/AGGIORNAMENTI.md, README).
+
+DA FARE UNA VOLTA SOLA
+----------------------
+- GitHub > Settings > Pages: Source = "Deploy from a branch", ramo main, cartella /docs (se il sito gia' funziona e' gia' cosi').
+- Se il ramo main e' protetto, consenti al bot di GitHub Actions di scrivere (altrimenti il job "Sito web" non puo' fare il commit).
+- Le app GIA' installate non possono aggiornarsi da sole se sono state costruite prima del sistema di aggiornamento, oppure (Android) se l'apk
+  e' firmato con una chiave diversa dai Secrets del repository. Dopo la prossima release INSTALLA UNA VOLTA la nuova versione a mano
+  (Android: esporta i progetti, disinstalla, installa). Da quella in poi tutte le versioni arrivano da sole.
+- Fai una release con una versione PIU' ALTA di quella installata (es. 3.0.1): Actions > Build e Release ER-Maker > Run workflow.
+
+NOTA SULLO SPAZIO: ogni release aggiunge al repository circa 130 MB (gli zip in docs/downloads). Un file non puo' superare 100 MB.
+Se il repository cresce troppo si puo' passare a una pubblicazione del sito che non salva gli zip in git (vedi docs/AGGIORNAMENTI.md).

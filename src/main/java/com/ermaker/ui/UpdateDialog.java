@@ -66,11 +66,13 @@ final class UpdateDialog {
         hint.setWrapText(true);
         hint.setMaxWidth(Double.MAX_VALUE);
 
-        HBox buttons = buttons(
-                new Dialogs.Btn(I18n.bind("update.later"), "secondary", act::close),
-                manualHintKey == null
-                        ? new Dialogs.Btn(I18n.bind("update.now"), "primary", act::install)
-                        : new Dialogs.Btn(I18n.bind("update.open"), "primary", act::openPage));
+        // link alla pagina della Release su GitHub sempre disponibile (se l'aggiornamento e' solo manuale c'e' gia' "Apri la pagina di download")
+        HBox buttons = manualHintKey == null
+                ? buttons(new Dialogs.Btn(I18n.bind("update.github"), "secondary", act::openPage),
+                        new Dialogs.Btn(I18n.bind("update.later"), "secondary", act::close),
+                        new Dialogs.Btn(I18n.bind("update.now"), "primary", act::install))
+                : buttons(new Dialogs.Btn(I18n.bind("update.later"), "secondary", act::close),
+                        new Dialogs.Btn(I18n.bind("update.open"), "primary", act::openPage));
         body.getChildren().setAll(versions, notesBox, hint, buttons);
     }
 

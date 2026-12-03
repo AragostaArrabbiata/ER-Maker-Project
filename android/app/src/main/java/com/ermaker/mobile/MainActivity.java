@@ -85,6 +85,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Tornando nell'app dopo ore in background la pagina controlla se e' uscita una versione nuova (vedi UPD in index.html). */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.ermOnResume&&window.ermOnResume()", null);
+    }
+
+    /** Indietro chiude prima la finestra aperta nella pagina (impostazioni, aggiornamento...); solo se non ce n'e' nessuna esce dall'app. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("window.ermBack?window.ermBack():false", v -> {
+            if (!"true".equals(v)) MainActivity.super.onBackPressed();
+        });
+    }
+
     /** Invia un evento di aggiornamento alla pagina: window.ermUpdateEvent({type: ...}). */
     private void sendToPage(String json) {
         if (web == null) return;

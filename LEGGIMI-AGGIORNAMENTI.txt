@@ -6,7 +6,7 @@ Contiene SOLO i file nuovi o modificati. Estrai lo zip dentro la cartella che CO
 1) Fine riga e file che non devono stare nel repository (una volta sola):
      git add --renormalize .
      git rm --cached android/local.properties android/app/src/main/assets/index.html
-     git rm -r --cached web/downloads          (gli zip ora stanno nelle GitHub Releases; poi puoi cancellare la cartella)
+   (il sito e' la cartella docs/: la riempie il workflow a ogni release, compresa docs/downloads/ con gli zip. Non caricare nulla a mano.)
    Poi:  git add .   git commit -m "Aggiornamenti automatici"   git push
 
 2) Chiave di firma Android e Secrets su GitHub (una volta sola):  docs/AGGIORNAMENTI.md, sezione "Configurazione".

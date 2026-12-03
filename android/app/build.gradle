@@ -76,10 +76,31 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
 }
 
-// L'app Android e' la versione web racchiusa in una WebView: la pagina viene copiata da ../web a ogni build,
-// cosi' desktop-web e Android restano sempre uguali.
+// L'app Android e' la versione web racchiusa in una WebView: la pagina viene copiata da ../docs (la cartella del sito web,
+// la stessa che GitHub Pages pubblica) a ogni build, cosi' sito e Android restano sempre uguali.
+// ATTENZIONE: android/app/src/main/assets/index.html e' una copia generata (e' nel .gitignore), quindi su GitHub Actions
+// esiste solo se questo task la crea. Se la sorgente manca la build deve FALLIRE (prima falliva in silenzio e l'apk
+// usciva senza pagina: all'avvio Android mostrava "net::ERR_FILE_NOT_FOUND ... file:///android_asset/index.html").
+def webDir = file("${rootDir}/../docs")
+def webIndex = new File(webDir, 'index.html')
+
+tasks.register('checkWebSource') {
+    doLast {
+        if (!webIndex.isFile()) {
+            throw new GradleException("Manca ${webIndex} : e' la pagina che l'app Android mostra (cartella del sito = docs/). Controlla che sia nel repository.")
+        }
+    }
+}
+
 tasks.register('syncWeb', Copy) {
-    from("${rootDir}/../web") { include 'index.html' }
+    dependsOn 'checkWebSource'
+    from(webDir) { include 'index.html' }
     into layout.projectDirectory.dir('src/main/assets')
+    doLast {
+        def out = file('src/main/assets/index.html')
+        if (!out.isFile() || out.length() < 1000) {
+            throw new GradleException("index.html non copiato in ${out}: l'apk non partirebbe.")
+        }
+    }
 }
 preBuild.dependsOn 'syncWeb'
