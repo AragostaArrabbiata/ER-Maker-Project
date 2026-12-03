@@ -9,7 +9,7 @@
  *    il lavoro. La nuova versione parte al prossimo caricamento della pagina (le navigazioni vanno prima in rete),
  *    oppure quando l'utente tocca "Aggiorna" nell'avviso discreto mostrato da index.html (che prima salva il lavoro).
  */
-const VERSION = '__APP_VERSION__';
+const VERSION = '1.2.1';
 const CACHE = 'er-maker-' + VERSION;
 const PRECACHE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
