@@ -1,4 +1,4 @@
-# ER-Maker 3.0 — applicazione desktop (Java + JavaFX)
+# ER-Maker — applicazione desktop (Java + JavaFX)
 
 Riscrittura in Java dell'editor di modelli Entità-Relazione `ER-Maker.html`:
 stesso layout (header 56 px, barra laterale 64 px, canvas con griglia, pannello proprietà 320 px),
